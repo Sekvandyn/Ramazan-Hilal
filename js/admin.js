@@ -1,6 +1,5 @@
 // Comprehensive Admin Panel for characters, monthly photos/videos, trivia, letter, and backups
 import { TR_MONTHS, TR_MONTHS_SHORT, MONTH_DAYS_2026, getDefaultConfig, sortConfigChronologically, getMonthName, getMonthShort } from './data.js';
-import { hasGitHubToken } from './github.js';
 import {
   saveConfig,
   mergeConfig,
@@ -138,7 +137,7 @@ export class AdminPanel {
 
     // Always make storage mode crystal clear so edits are never accidentally made without server.py
     const smInfo = getStorageModeInfo();
-    if (smInfo.mode !== 'file' && !(smInfo.mode === 'static' && hasGitHubToken())) {
+    if (smInfo.mode !== 'file') {
       const warn = document.createElement('div');
       warn.className = 'adm-card';
       warn.style.background = '#fff3cd';
