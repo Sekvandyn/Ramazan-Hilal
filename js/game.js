@@ -6,7 +6,10 @@ import {
   MONTH_DAYS_2026,
   formatTrDate,
   getMonthShortDate,
-  getFirstWeekdayMonday
+  getFirstWeekdayMonday,
+  getMonthName,
+  getMonthUpper,
+  getMonthShort
 } from './data.js';
 import {
   saveSeenSet,
@@ -1046,7 +1049,7 @@ export class YilimizGame {
       const btn = document.createElement('button');
       const isDone = this.completedMonths.has(i);
       btn.className = 'month-chip' + (isDone ? ' done' : '');
-      btn.textContent = `${TR_MONTHS_SHORT[i]}${isDone ? ' ✓' : ''}`;
+      btn.textContent = `${getMonthShort(this.config, i)}${isDone ? ' ✓' : ''}`;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.teleportToMonth(i);
@@ -1096,7 +1099,7 @@ export class YilimizGame {
 
     if (prevIdx >= 0) {
       prevWrap.classList.remove('disabled');
-      prevLabel.textContent = TR_MONTHS_SHORT[prevIdx];
+      prevLabel.textContent = getMonthShort(this.config, prevIdx);
     } else {
       prevWrap.classList.add('disabled');
       prevLabel.textContent = '';
@@ -1104,7 +1107,7 @@ export class YilimizGame {
 
     if (nextIdx >= 0) {
       nextWrap.classList.remove('disabled');
-      nextLabel.textContent = TR_MONTHS_SHORT[nextIdx];
+      nextLabel.textContent = getMonthShort(this.config, nextIdx);
     } else if (this.coupleX < this.world.finalX - 95) {
       nextWrap.classList.remove('disabled');
       nextLabel.textContent = 'SON';
@@ -1123,7 +1126,7 @@ export class YilimizGame {
     } else if (atChest) {
       hintEl.classList.add('hidden');
       actBtn.classList.remove('hidden');
-      const mUpper = TR_MONTHS_UPPER[nearestIdx];
+      const mUpper = getMonthUpper(this.config, nearestIdx);
       const seen = this.completedMonths.has(nearestIdx);
       actBtn.textContent = seen ? `👁 ${mUpper} AYINA BAK` : `✦ ${mUpper} AYINI AÇ`;
     } else {
@@ -1146,7 +1149,7 @@ export class YilimizGame {
     if (st) this.spawnSparkleBurst(st.x, st.chestY - 16, ['#ffe27a', '#ffffff', '#ff9eb5'], 20);
     const banner = document.getElementById('chapter-banner');
     document.getElementById('chapter-tag').textContent = `BÖLÜM ${monthIdx + 1}`;
-    document.getElementById('chapter-name').textContent = TR_MONTHS_UPPER[monthIdx];
+    document.getElementById('chapter-name').textContent = getMonthUpper(this.config, monthIdx);
     document.getElementById('chapter-sub').textContent = this.config.months[monthIdx]?.subtitle || '';
 
     banner.classList.remove('hidden', 'flashing', 'show');
@@ -1168,7 +1171,7 @@ export class YilimizGame {
     this.calCurrentDay = 1;
     this.calWalking = false;
     const m = this.config.months[monthIdx];
-    document.getElementById('cal-month').textContent = TR_MONTHS[monthIdx];
+    document.getElementById('cal-month').textContent = getMonthName(this.config, monthIdx);
     document.getElementById('cal-year').textContent = String(this.config.meta.year);
     document.getElementById('cal-subtitle').textContent = m.subtitle || '';
     document.getElementById('modal-calendar').classList.remove('hidden');
@@ -1760,6 +1763,7 @@ export class YilimizGame {
 
   // ==================== FINALE SEQUENCE ====================
   openFinalSequence() {
+    audio.setFinalePaused(true);
     audio.playGiftOpen();
     this.mode = 'finale';
     this.finalePhase = 0;
@@ -2216,11 +2220,20 @@ export class YilimizGame {
     if (btn.disabled) return;
     btn.disabled = true;
     btn.textContent = 'HAZIRLANIYOR... %1';
+    const overlay = document.getElementById('export-overlay');
+    const statusEl = document.getElementById('export-status');
+    const barEl = document.getElementById('export-bar-fill');
+    if (overlay) overlay.classList.remove('hidden');
+    if (statusEl) statusEl.textContent = 'Hazırlanıyor...';
+    if (barEl) barEl.style.width = '1%';
+
     audio.setExportPaused(true);
     try {
       const result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
         const prefix = phaseLabel || 'KAYDEDİLİYOR...';
         btn.textContent = `${prefix} %${pct}`;
+        if (statusEl) statusEl.textContent = `${prefix} • %${pct}`;
+        if (barEl) barEl.style.width = `${Math.max(1, Math.min(100, pct))}%`;
       });
       audio.setExportPaused(false);
       audio.playSuccess();
@@ -2231,6 +2244,7 @@ export class YilimizGame {
       audio.setExportPaused(false);
       this.showToast('Video oluşturulamadı');
     } finally {
+      if (overlay) overlay.classList.add('hidden');
       btn.disabled = false;
       btn.textContent = '🎬 VİDEOMUZU KAYDET';
     }
@@ -2258,6 +2272,9 @@ export class YilimizGame {
     this.speechIsAuto = false;
     this.speechTimer = 6.5;
     this.triggeredBubbles.clear();
+    audio.setFinalePaused(false);
+    this.currentTrackKey = '__dirty__';
+    this.syncMonthAudio(0);
     this.updateNavHUD();
   }
 

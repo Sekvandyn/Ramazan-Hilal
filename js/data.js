@@ -15,6 +15,25 @@ export const TR_MONTHS_SHORT = [
   'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'
 ];
 
+export function getMonthName(config, monthIdx) {
+  const custom = config?.months?.[monthIdx]?.name;
+  if (typeof custom === 'string' && custom.trim()) return custom.trim();
+  return TR_MONTHS[monthIdx] || '';
+}
+
+export function getMonthUpper(config, monthIdx) {
+  return getMonthName(config, monthIdx).toLocaleUpperCase('tr-TR');
+}
+
+export function getMonthShort(config, monthIdx) {
+  const custom = config?.months?.[monthIdx]?.name;
+  if (typeof custom === 'string' && custom.trim()) {
+    const clean = custom.trim().toLocaleUpperCase('tr-TR');
+    return clean.length <= 4 ? clean : clean.slice(0, 3);
+  }
+  return TR_MONTHS_SHORT[monthIdx] || '';
+}
+
 export const TR_WEEKDAYS = [
   'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
 ];

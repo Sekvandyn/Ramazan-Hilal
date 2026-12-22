@@ -1,74 +1,146 @@
-// Client-side animated year recap video exporter (MediaRecorder + Canvas 2D)
-// Features:
-//  - Real natural aspect ratio for photos & videos (no forced square crop)
-//  - Live playback capture of uploaded video memories inside Polaroids
-//  - Multi-line auto-wrapping captions with dynamic font scaling (never overflows)
-//  - All memories included (no 18-slide cap)
-//  - Closing heart Polaroid collage using ALL photos/videos with "Seni çook seviyorum ♥"
-import { TR_MONTHS, getMonthShortDate } from './data.js';
+// Freeze-free, sharp HD 9:16 vertical phone video exporter (720x1280 @ 25fps, 4.5 Mbps)
+// Design guarantees:
+//  - Renders straight into the VISIBLE #export-preview-canvas inside #export-overlay
+//    (keeps BOTH canvas & video elements genuinely IN-VIEWPORT so Chrome & iOS Safari never throttle them!)
+//  - Uses standard canvas.captureStream(25) (eliminates Chromium/Safari captureStream(0)+requestFrame() freezes!)
+//  - Uses crisp 720x1280 @ 4.5 Mbps H.264 Main L3.1 / VP8 (matches native video resolution, zero encoder stalls!)
+//  - Monotonic elapsedMediaTime clock with clamped dt (NEVER jumps past slides or stalls on 13 Ocak / 14 Nisan!)
+//  - Pre-rendered Polaroid card canvases + pre-baked 160x160 heart tiles
+//  - Fresh in-viewport <video> per video slide with clean Web Audio routing (silent videos keep song playing!)
+//  - Single-pass recorder.start() (no timeslice) + EBML fixWebmDuration fallback for exact playable duration!
+import { getMonthName } from './data.js';
 import { drawScenePlaceholder } from './sprites.js';
-import { getMediaUrl, getMediaRecord, getMediaMeta, getMediaThumbUrl, convertWebmToMp4OnServer } from './storage.js';
+import {
+  getMediaUrl,
+  getMediaRecord,
+  getMediaMeta,
+  getMediaThumbUrl,
+  convertWebmToMp4OnServer
+} from './storage.js';
 
-function downscaleToCanvas(img, maxDim = 980) {
-  const iw = img.naturalWidth || img.width || 1;
-  const ih = img.naturalHeight || img.height || 1;
-  const scale = Math.min(1, maxDim / Math.max(iw, ih));
-  const cw = Math.max(1, Math.round(iw * scale));
-  const ch = Math.max(1, Math.round(ih * scale));
-  const c = document.createElement('canvas');
-  c.width = cw;
-  c.height = ch;
-  c.getContext('2d').drawImage(img, 0, 0, cw, ch);
-  return c;
-}
-
-function makeSquareThumbCanvas(img, size = 180) {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  drawImageCover(c.getContext('2d'), img, 0, 0, size, size);
-  return c;
-}
-
-async function detectVideoHasAudibleAudio(blob, vidEl, probeCtx) {
-  if (blob && probeCtx && blob.size > 0 && blob.size <= 12 * 1024 * 1024) {
+// ==================== PURE-JS WEBM DURATION PATCHER ====================
+function fixWebmDuration(blob, durationMs) {
+  if (!blob || !Number.isFinite(durationMs) || durationMs <= 0) return Promise.resolve(blob);
+  return blob.arrayBuffer().then((buf) => {
     try {
-      const ab = await blob.arrayBuffer();
-      if (ab && ab.byteLength > 0) {
-        // Race decodeAudioData against a 2.5s timeout so mobile/live exports can never hang
-        const audioBuf = await Promise.race([
-          probeCtx.decodeAudioData(ab.slice(0)),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('decode_timeout')), 2500))
-        ]);
-        const channels = audioBuf.numberOfChannels || 0;
-        const length = audioBuf.length || 0;
-        if (channels === 0 || length === 0) return false;
-        const stride = Math.max(1, Math.floor(length / 8000));
-        let peak = 0;
-        for (let ch = 0; ch < channels; ch++) {
-          const data = audioBuf.getChannelData(ch);
-          for (let i = 0; i < length; i += stride) {
-            const v = Math.abs(data[i]);
-            if (v > peak) {
-              peak = v;
-              if (peak > 0.004) return true;
-            }
-          }
+      const bytes = new Uint8Array(buf);
+
+      const readVint = (offset, keepMarker = false) => {
+        if (offset >= bytes.length) return null;
+        const first = bytes[offset];
+        let mask = 0x80;
+        let len = 1;
+        while (len <= 8 && (first & mask) === 0) {
+          mask >>= 1;
+          len++;
         }
-        return false;
+        if (len > 8 || offset + len > bytes.length) return null;
+        let val = keepMarker ? first : (first & (mask - 1));
+        for (let i = 1; i < len; i++) {
+          val = val * 256 + bytes[offset + i];
+        }
+        const unknown = !keepMarker && val === Math.pow(2, 7 * len) - 1;
+        return { value: val, length: len, unknown };
+      };
+
+      const writeUintBE = (arr, offset, val, len) => {
+        let v = Math.floor(val);
+        for (let i = len - 1; i >= 0; i--) {
+          arr[offset + i] = v & 0xff;
+          v = Math.floor(v / 256);
+        }
+      };
+
+      const searchLimit = Math.min(bytes.length - 16, 4096);
+      let segSizeOffset = -1;
+      let segSizeInfo = null;
+      let infoPos = -1;
+      for (let i = 0; i < searchLimit; i++) {
+        if (bytes[i] === 0x18 && bytes[i + 1] === 0x53 && bytes[i + 2] === 0x80 && bytes[i + 3] === 0x67) {
+          segSizeOffset = i + 4;
+          segSizeInfo = readVint(segSizeOffset, false);
+        }
+        if (bytes[i] === 0x15 && bytes[i + 1] === 0x49 && bytes[i + 2] === 0xa9 && bytes[i + 3] === 0x66) {
+          infoPos = i;
+          break;
+        }
       }
+      if (infoPos < 0) return blob;
+
+      const infoSizeOffset = infoPos + 4;
+      const infoSize = readVint(infoSizeOffset, false);
+      if (!infoSize || infoSize.unknown) return blob;
+
+      const infoDataStart = infoSizeOffset + infoSize.length;
+      const infoEnd = infoDataStart + infoSize.value;
+      if (infoEnd > bytes.length) return blob;
+
+      let timecodeScale = 1_000_000;
+      let durPos = -1;
+      let durDataLen = 0;
+      let p = infoDataStart;
+      while (p < infoEnd) {
+        const id = readVint(p, true);
+        if (!id) break;
+        const sz = readVint(p + id.length, false);
+        if (!sz || sz.unknown) break;
+        const dStart = p + id.length + sz.length;
+        if (id.value === 0x2ad7b1 && sz.value >= 1 && sz.value <= 8) {
+          let ts = 0;
+          for (let k = 0; k < sz.value; k++) ts = ts * 256 + bytes[dStart + k];
+          if (ts > 0) timecodeScale = ts;
+        } else if (id.value === 0x4489) {
+          durPos = dStart;
+          durDataLen = sz.value;
+        }
+        p = dStart + sz.value;
+      }
+
+      const scaledDur = (durationMs * 1_000_000) / timecodeScale;
+
+      if (durPos >= 0 && (durDataLen === 4 || durDataLen === 8)) {
+        const out = new Uint8Array(buf.slice(0));
+        const dv = new DataView(out.buffer);
+        if (durDataLen === 8) dv.setFloat64(durPos, scaledDur, false);
+        else dv.setFloat32(durPos, scaledDur, false);
+        return new Blob([out], { type: blob.type || 'video/webm' });
+      }
+
+      const insert = new Uint8Array(11);
+      insert[0] = 0x44;
+      insert[1] = 0x89;
+      insert[2] = 0x88;
+      new DataView(insert.buffer).setFloat64(3, scaledDur, false);
+
+      const newInfoSize = infoSize.value + insert.length;
+      if (newInfoSize > Math.pow(2, 7 * infoSize.length) - 2) return blob;
+
+      const out = new Uint8Array(bytes.length + insert.length);
+      out.set(bytes.subarray(0, infoEnd), 0);
+      out.set(insert, infoEnd);
+      out.set(bytes.subarray(infoEnd), infoEnd + insert.length);
+
+      const marker = bytes[infoSizeOffset] & (0xff << (8 - infoSize.length));
+      writeUintBE(out, infoSizeOffset, newInfoSize, infoSize.length);
+      out[infoSizeOffset] = (out[infoSizeOffset] & ((1 << (8 - infoSize.length)) - 1)) | marker;
+
+      if (segSizeOffset >= 0 && segSizeInfo && !segSizeInfo.unknown) {
+        const newSegSize = segSizeInfo.value + insert.length;
+        if (newSegSize <= Math.pow(2, 7 * segSizeInfo.length) - 2) {
+          const sMarker = bytes[segSizeOffset] & (0xff << (8 - segSizeInfo.length));
+          writeUintBE(out, segSizeOffset, newSegSize, segSizeInfo.length);
+          out[segSizeOffset] = (out[segSizeOffset] & ((1 << (8 - segSizeInfo.length)) - 1)) | sMarker;
+        }
+      }
+
+      return new Blob([out], { type: blob.type || 'video/webm' });
     } catch {
-      // No audio track, timeout, or unsupported container — check element flags below
+      return blob;
     }
-  }
-  if (vidEl) {
-    if (typeof vidEl.mozHasAudio === 'boolean') return vidEl.mozHasAudio;
-    if (vidEl.audioTracks && vidEl.audioTracks.length > 0) return true;
-    if (typeof vidEl.webkitAudioDecodedByteCount === 'number' && vidEl.webkitAudioDecodedByteCount > 0) return true;
-  }
-  return false;
+  });
 }
 
+// ==================== DRAWING HELPERS ====================
 function drawImageCover(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth || img.width || 1;
   const ih = img.videoHeight || img.naturalHeight || img.height || 1;
@@ -85,6 +157,33 @@ function drawImageCover(ctx, img, x, y, w, h) {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
+function downscaleToCanvas(img, maxDim = 820) {
+  const iw = img.naturalWidth || img.width || 1;
+  const ih = img.naturalHeight || img.height || 1;
+  const scale = Math.min(1, maxDim / Math.max(iw, ih));
+  const cw = Math.max(1, Math.round(iw * scale));
+  const ch = Math.max(1, Math.round(ih * scale));
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = true;
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(img, 0, 0, cw, ch);
+  return c;
+}
+
+function makeSquareThumbCanvas(img, size = 160) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = true;
+  cx.imageSmoothingQuality = 'high';
+  drawImageCover(cx, img, 0, 0, size, size);
+  return c;
+}
+
 function wrapTextLines(ctx, text, maxWidth) {
   const raw = String(text || '').replace(/\r\n/g, '\n').trim();
   if (!raw) return [];
@@ -99,14 +198,12 @@ function wrapTextLines(ctx, text, maxWidth) {
     }
     const words = trimmed.split(/\s+/);
     let current = '';
-
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
       if (ctx.measureText(candidate).width <= maxWidth) {
         current = candidate;
       } else {
         if (current) lines.push(current);
-        // Handle extremely long single words gracefully
         if (ctx.measureText(word).width <= maxWidth) {
           current = word;
         } else {
@@ -129,7 +226,7 @@ function wrapTextLines(ctx, text, maxWidth) {
 }
 
 function fitCaptionLayout(ctx, text, maxWidth, maxHeight) {
-  const sizes = [30, 26, 23, 20, 18, 16];
+  const sizes = [26, 23, 21, 19, 17, 15];
   for (const fs of sizes) {
     ctx.font = `600 ${fs}px "Mali", "Fredoka", sans-serif`;
     const lh = Math.round(fs * 1.32);
@@ -139,23 +236,21 @@ function fitCaptionLayout(ctx, text, maxWidth, maxHeight) {
       return { fontSize: fs, lineHeight: lh, lines, totalH };
     }
   }
-  return { fontSize: 20, lineHeight: 26, lines: [], totalH: 0 };
+  return { fontSize: 19, lineHeight: 25, lines: [], totalH: 0 };
 }
 
 function makeVideoPlaceholderCanvas(captionText) {
   const c = document.createElement('canvas');
   c.width = 480;
-  c.height = 360;
+  c.height = 640;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, c.height);
   g.addColorStop(0, '#5695cc');
   g.addColorStop(1, '#7db2de');
   x.fillStyle = g;
   x.fillRect(0, 0, c.width, c.height);
-  // Warm sun square
   x.fillStyle = '#f8de6e';
   x.fillRect(c.width - 76, 175, 42, 42);
-  // Play triangle badge in center
   x.fillStyle = 'rgba(24, 20, 38, 0.55)';
   x.beginPath();
   x.arc(c.width / 2, c.height / 2, 48, 0, Math.PI * 2);
@@ -174,6 +269,130 @@ function makeVideoPlaceholderCanvas(captionText) {
     x.fillText('Örnek video', c.width / 2, 54);
   }
   return c;
+}
+
+/**
+ * Pre-renders a complete 720x1280 Polaroid card ONCE onto an offscreen canvas!
+ */
+function buildSlideCardCanvas(sl, year) {
+  const padX = 22;
+  const padTop = 22;
+  const gapBelowMedia = 18;
+  const padBottom = 22;
+  const maxFrameW = 652;
+  const maxFrameH = 980;
+  const maxTextAreaH = 220;
+
+  const scratch = document.createElement('canvas');
+  const sctx = scratch.getContext('2d');
+
+  const ratio = Math.max(0.45, Math.min(2.1, sl.natW / Math.max(1, sl.natH)));
+  const capInit = sl.caption
+    ? fitCaptionLayout(sctx, sl.caption, maxFrameW - padX * 2 - 16, maxTextAreaH)
+    : { fontSize: 22, lineHeight: 29, lines: [], totalH: 0 };
+
+  const bottomInitH = sl.caption ? (gapBelowMedia + capInit.totalH + padBottom) : 38;
+  const maxMediaH = Math.max(360, maxFrameH - padTop - bottomInitH);
+  const maxMediaW = maxFrameW - padX * 2;
+
+  let pw = maxMediaW;
+  let ph = Math.round(pw / ratio);
+  if (ph > maxMediaH) {
+    ph = maxMediaH;
+    pw = Math.round(ph * ratio);
+  }
+
+  const minContentW = sl.caption.length > 28 ? 550 : 440;
+  const contentW = Math.max(pw, Math.min(maxMediaW, minContentW));
+  const capInfo = sl.caption
+    ? fitCaptionLayout(sctx, sl.caption, contentW - 14, maxTextAreaH)
+    : { fontSize: 22, lineHeight: 29, lines: [], totalH: 0 };
+
+  const finalBottomH = sl.caption ? (gapBelowMedia + capInfo.totalH + padBottom) : 38;
+  const fw = contentW + padX * 2;
+  const fh = padTop + ph + finalBottomH;
+
+  const marginTop = 24;
+  const marginSide = 18;
+  const marginBottom = 24;
+
+  const card = document.createElement('canvas');
+  card.width = fw + marginSide * 2;
+  card.height = fh + marginTop + marginBottom;
+  const cctx = card.getContext('2d');
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = 'high';
+
+  const ox = marginSide;
+  const oy = marginTop;
+
+  cctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+  cctx.fillRect(ox + 10, oy + 14, fw, fh);
+
+  cctx.fillStyle = '#fdf9ef';
+  cctx.strokeStyle = '#241d2e';
+  cctx.lineWidth = 8;
+  cctx.fillRect(ox, oy, fw, fh);
+  cctx.strokeRect(ox, oy, fw, fh);
+
+  cctx.save();
+  cctx.translate(ox + fw / 2, oy);
+  cctx.rotate(-0.03);
+  cctx.fillStyle = 'rgba(235, 224, 168, 0.9)';
+  cctx.fillRect(-62, -15, 124, 28);
+  cctx.restore();
+
+  const mediaX = ox + Math.round((fw - pw) / 2);
+  const mediaY = oy + padTop;
+
+  if (contentW > pw + 2) {
+    cctx.fillStyle = '#231f2e';
+    cctx.fillRect(ox + padX, mediaY, contentW, ph);
+  }
+
+  if (!sl.isRealVideo && sl.el) {
+    cctx.drawImage(sl.el, mediaX, mediaY, pw, ph);
+  }
+
+  cctx.strokeStyle = '#2b2434';
+  cctx.lineWidth = 3;
+  cctx.strokeRect(mediaX, mediaY, pw, ph);
+
+  if (!sl.isRealVideo) {
+    cctx.font = '400 18px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
+    const dWidth = Math.ceil(cctx.measureText(sl.date).width) + 22;
+    const badgeX = mediaX + 10;
+    const badgeY = mediaY + ph - 42;
+    cctx.fillStyle = 'rgba(24, 22, 34, 0.88)';
+    cctx.fillRect(badgeX, badgeY, dWidth, 32);
+    cctx.fillStyle = '#fff';
+    cctx.textAlign = 'left';
+    cctx.textBaseline = 'middle';
+    cctx.fillText(sl.date, badgeX + 11, badgeY + 16);
+  }
+
+  if (capInfo.lines.length > 0) {
+    cctx.font = `600 ${capInfo.fontSize}px "Mali", "Fredoka", sans-serif`;
+    cctx.fillStyle = '#261e2e';
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'top';
+    const textStartY = mediaY + ph + gapBelowMedia;
+    const centerX = ox + fw / 2;
+    capInfo.lines.forEach((line, li) => {
+      cctx.fillText(line, centerX, textStartY + li * capInfo.lineHeight);
+    });
+  }
+
+  return {
+    cardCanvas: card,
+    cardW: card.width,
+    cardH: card.height,
+    mediaRelX: mediaX - card.width / 2,
+    mediaRelY: mediaY - card.height / 2,
+    mediaW: pw,
+    mediaH: ph,
+    headerMonth: `${sl.month.toLocaleUpperCase('tr-TR')} ${year}`
+  };
 }
 
 function heartPoint(t) {
@@ -212,20 +431,71 @@ function buildEvenHeartPoints(n, scaleFactor) {
   return out;
 }
 
+async function detectVideoHasAudibleAudio(blob, vidEl, probeCtx) {
+  if (blob && probeCtx && blob.size > 0 && blob.size <= 12 * 1024 * 1024) {
+    try {
+      const ab = await blob.arrayBuffer();
+      if (ab && ab.byteLength > 0) {
+        const audioBuf = await Promise.race([
+          probeCtx.decodeAudioData(ab.slice(0)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('decode_timeout')), 2200))
+        ]);
+        const channels = audioBuf.numberOfChannels || 0;
+        const length = audioBuf.length || 0;
+        if (channels === 0 || length === 0) return false;
+        const stride = Math.max(1, Math.floor(length / 8000));
+        let peak = 0;
+        for (let ch = 0; ch < channels; ch++) {
+          const data = audioBuf.getChannelData(ch);
+          for (let i = 0; i < length; i += stride) {
+            const v = Math.abs(data[i]);
+            if (v > peak) {
+              peak = v;
+              if (peak > 0.004) return true;
+            }
+          }
+        }
+        return false;
+      }
+    } catch { /* fall through */ }
+  }
+  if (vidEl) {
+    if (typeof vidEl.mozHasAudio === 'boolean') return vidEl.mozHasAudio;
+    if (vidEl.audioTracks && vidEl.audioTracks.length > 0) return true;
+    if (typeof vidEl.webkitAudioDecodedByteCount === 'number' && vidEl.webkitAudioDecodedByteCount > 0) return true;
+  }
+  return false;
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
 export async function exportRecapVideo(config, onProgress) {
-  const width = 1080;
-  const height = 1080;
-  const canvas = document.createElement('canvas');
+  // Crisp HD 9:16 phone resolution — matches uploaded video resolution (720x1280) with zero encoder overload!
+  const width = 720;
+  const height = 1280;
+
+  // Render directly into the VISIBLE preview canvas inside #export-overlay so browsers NEVER throttle it!
+  let canvas = document.getElementById('export-preview-canvas');
+  const videoSlot = document.getElementById('export-video-slot');
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+  }
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
-  // Ensure webfonts (including Turkish pixel & hand fonts) are loaded before drawing
   if (document.fonts && document.fonts.ready) {
     try { await document.fonts.ready; } catch { /* ignore */ }
   }
 
-  // Pre-render static night gradient once (avoids reallocating gradient every frame)
+  // Static starry night background painted once
   const bgCanvas = document.createElement('canvas');
   bgCanvas.width = width;
   bgCanvas.height = height;
@@ -237,7 +507,9 @@ export async function exportRecapVideo(config, onProgress) {
   bgCtx.fillStyle = bgGrad;
   bgCtx.fillRect(0, 0, width, height);
 
-  // Track temporary Blob URLs so we cleanly free memory at the end
+  // Immediately show dark background on preview canvas
+  ctx.drawImage(bgCanvas, 0, 0);
+
   const createdBlobUrls = [];
   const makeBlobUrl = (blob) => {
     const u = URL.createObjectURL(blob);
@@ -251,7 +523,7 @@ export async function exportRecapVideo(config, onProgress) {
     createdBlobUrls.length = 0;
   };
 
-  // Collect flat list of all memories in chronological order
+  // Flat chronological list
   const flatEntries = [];
   for (const m of config.months) {
     const sortedMems = [...m.memories].sort((a, b) => Number(a.day) - Number(b.day));
@@ -264,14 +536,13 @@ export async function exportRecapVideo(config, onProgress) {
   const reportPrep = () => {
     loadedCount++;
     if (onProgress) {
-      const pct = Math.max(1, Math.min(16, Math.round((loadedCount / Math.max(1, totalMems)) * 16)));
+      const pct = Math.max(1, Math.min(12, Math.round((loadedCount / Math.max(1, totalMems)) * 12)));
       onProgress(pct, `HAZIRLANIYOR (${loadedCount}/${totalMems})`);
     }
   };
   if (onProgress) onProgress(1, `HAZIRLANIYOR (0/${totalMems})`);
 
-  // Helper to load a single image URL safely
-  const loadImage = (url, timeoutMs = 6000) => new Promise((res) => {
+  const loadImage = (url, timeoutMs = 8000) => new Promise((res) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     const to = setTimeout(() => res(null), timeoutMs);
@@ -280,7 +551,6 @@ export async function exportRecapVideo(config, onProgress) {
     img.src = url;
   });
 
-  // Temporary AudioContext & single reusable probe <video> ONLY for un-indexed local uploads
   let probeCtx = null;
   let probeVid = null;
   const ensureProbeTools = () => {
@@ -298,9 +568,6 @@ export async function exportRecapVideo(config, onProgress) {
     }
   };
 
-  // Prepare ONE memory item fast:
-  //  - Indexed videos read width/height/duration/hasAudio/thumb straight from media-index.json (0 MB downloaded during prep!)
-  //  - Photos are loaded in parallel & pre-downscaled ONCE to <=980px slide canvas + 180x180 thumb canvas (no 4032x3024 lag!)
   const prepareEntry = async ({ m, mem }) => {
     let el = null;
     let thumb = null;
@@ -310,8 +577,9 @@ export async function exportRecapVideo(config, onProgress) {
     let isRealVideo = false;
     let hasAudio = false;
     let natW = 480;
-    let natH = 480;
+    let natH = 640;
     let vidDuration = 0;
+    const monthLabel = getMonthName(config, m.index);
 
     if (mem.mediaId && isVideo) {
       const meta = await getMediaMeta(mem.mediaId);
@@ -319,10 +587,9 @@ export async function exportRecapVideo(config, onProgress) {
       const thumbUrl = await getMediaThumbUrl(mem.mediaId);
       if (thumbUrl) {
         const tImg = await loadImage(thumbUrl, 3500);
-        if (tImg) thumb = makeSquareThumbCanvas(tImg, 180);
+        if (tImg) thumb = makeSquareThumbCanvas(tImg, 160);
       }
 
-      // FAST PATH: media-index.json already has exact dimensions, duration & audio flag!
       if (url && meta && meta.width > 0 && meta.height > 0 && meta.duration > 0.2) {
         natW = meta.width;
         natH = meta.height;
@@ -331,19 +598,18 @@ export async function exportRecapVideo(config, onProgress) {
         videoSrc = url;
         isRealVideo = true;
       } else if (url) {
-        // Fallback probe for freshly uploaded local videos not yet indexed
         ensureProbeTools();
         let rec = null;
         try {
           rec = await Promise.race([
             getMediaRecord(mem.mediaId),
-            new Promise((res) => setTimeout(() => res(null), 10000))
+            new Promise((res) => setTimeout(() => res(null), 9000))
           ]);
         } catch { rec = null; }
         const vUrl = (rec && rec.blob) ? makeBlobUrl(rec.blob) : url;
         probeVid.src = vUrl;
         await new Promise((res) => {
-          const to = setTimeout(res, 6000);
+          const to = setTimeout(res, 5500);
           const done = () => {
             if (probeVid.readyState >= 1 && probeVid.videoWidth > 0) { clearTimeout(to); res(); }
           };
@@ -361,25 +627,24 @@ export async function exportRecapVideo(config, onProgress) {
           isRealVideo = true;
           hasAudio = await detectVideoHasAudibleAudio(rec?.blob || null, probeVid, probeCtx);
           if (!thumb) {
-            try { thumb = makeSquareThumbCanvas(probeVid, 180); } catch { /* ignore */ }
+            try { thumb = makeSquareThumbCanvas(probeVid, 160); } catch { /* ignore */ }
           }
         }
         try { probeVid.pause(); probeVid.removeAttribute('src'); probeVid.load(); } catch { /* ignore */ }
       }
-      if (isRealVideo && !thumb) thumb = makeVideoPlaceholderCanvas('');
+      if (isRealVideo && !thumb) thumb = makeSquareThumbCanvas(makeVideoPlaceholderCanvas(''), 160);
     } else if (mem.mediaId && !isVideo) {
       const thumbUrl = await getMediaThumbUrl(mem.mediaId);
       const url = await getMediaUrl(mem.mediaId);
       const [img, tImg] = await Promise.all([
         url ? loadImage(url, 8000) : Promise.resolve(null),
-        thumbUrl ? loadImage(thumbUrl, 4000) : Promise.resolve(null)
+        thumbUrl ? loadImage(thumbUrl, 3500) : Promise.resolve(null)
       ]);
       if (img) {
         natW = img.naturalWidth;
         natH = img.naturalHeight;
-        // Pre-downscale ONCE so drawing frames never resizes 12MP bitmaps!
-        el = downscaleToCanvas(img, 960);
-        thumb = tImg ? makeSquareThumbCanvas(tImg, 180) : makeSquareThumbCanvas(el, 180);
+        el = downscaleToCanvas(img, 820);
+        thumb = tImg ? makeSquareThumbCanvas(tImg, 160) : makeSquareThumbCanvas(el, 160);
       }
     }
 
@@ -387,7 +652,7 @@ export async function exportRecapVideo(config, onProgress) {
       if (isVideo) {
         const vph = makeVideoPlaceholderCanvas(mem.caption || '');
         el = vph;
-        thumb = vph;
+        thumb = makeSquareThumbCanvas(vph, 160);
         natW = vph.width;
         natH = vph.height;
       } else {
@@ -396,7 +661,7 @@ export async function exportRecapVideo(config, onProgress) {
         ph.height = 480;
         drawScenePlaceholder(ph, mem.scene || m.season, config.characters[0], config.characters[1]);
         el = ph;
-        thumb = makeSquareThumbCanvas(ph, 180);
+        thumb = makeSquareThumbCanvas(ph, 160);
         natW = 480;
         natH = 480;
       }
@@ -417,15 +682,15 @@ export async function exportRecapVideo(config, onProgress) {
       natW,
       natH,
       vidDuration,
-      month: TR_MONTHS[m.index],
-      date: getMonthShortDate(m.index, mem.day),
+      month: monthLabel,
+      date: `${Number(mem.day)} ${monthLabel}`,
       caption: mem.caption || ''
     };
   };
 
-  // Run prep in parallel batches of 6 -> ~5x faster on live Vercel & localhost!
+  // Parallel prep in batches of 8
   const rawItems = new Array(flatEntries.length);
-  const BATCH = 6;
+  const BATCH = 8;
   for (let i = 0; i < flatEntries.length; i += BATCH) {
     const slice = flatEntries.slice(i, i + BATCH);
     const results = await Promise.all(slice.map(prepareEntry));
@@ -434,7 +699,16 @@ export async function exportRecapVideo(config, onProgress) {
     }
   }
 
-  // Build slides grouped cleanly by month & day with shared day caption
+  if (probeCtx) {
+    try { await probeCtx.close(); } catch { /* ignore */ }
+    probeCtx = null;
+  }
+  probeVid = null;
+
+  const p1 = (config.characters[0]?.name || '').toLocaleUpperCase('tr-TR');
+  const p2 = (config.characters[1]?.name || '').toLocaleUpperCase('tr-TR');
+
+  // Pre-render every Polaroid card canvas once
   const slides = [];
   for (const m of config.months) {
     const byDay = new Map();
@@ -448,21 +722,23 @@ export async function exportRecapVideo(config, onProgress) {
       const group = byDay.get(d);
       const dayCaption = group.find(g => (g.caption || '').trim())?.caption || group[0]?.caption || '';
       for (const g of group) {
-        slides.push({ ...g, caption: dayCaption });
+        const sl = { ...g, caption: dayCaption };
+        sl.card = buildSlideCardCanvas(sl, config.meta.year);
+        slides.push(sl);
       }
     }
   }
 
-  // Background video Blob prefetch queue (keeps the NEXT 2 videos ready in RAM so Temmuz–Kasım NEVER freeze!)
-  const videoBlobCache = new Map(); // slideIdx -> blobUrl promise
+  // Prefetch helper for video blobs (keeps next video ready in RAM with zero network stall!)
+  const videoBlobCache = new Map();
   const prefetchVideoSlide = (slideIdx) => {
     const sl = slides[slideIdx];
-    if (!sl || !sl.isRealVideo || !sl.mediaId) return;
+    if (!sl || !sl.isRealVideo || !sl.videoSrc) return Promise.resolve(null);
     if (sl.blobUrl) {
       videoBlobCache.set(slideIdx, Promise.resolve(sl.blobUrl));
-      return;
+      return Promise.resolve(sl.blobUrl);
     }
-    if (videoBlobCache.has(slideIdx)) return;
+    if (videoBlobCache.has(slideIdx)) return videoBlobCache.get(slideIdx);
     const prom = (async () => {
       try {
         const res = await fetch(sl.videoSrc);
@@ -476,18 +752,18 @@ export async function exportRecapVideo(config, onProgress) {
       }
     })();
     videoBlobCache.set(slideIdx, prom);
+    return prom;
   };
-  // Kick off prefetch for the FIRST video right away while intro plays!
   const firstVidIdx = slides.findIndex(s => s.isRealVideo);
-  if (firstVidIdx >= 0) prefetchVideoSlide(firstVidIdx);
+  if (firstVidIdx >= 0) await prefetchVideoSlide(firstVidIdx);
 
-  // Build dynamic timeline so every photo & video plays nicely
-  const introDur = 2.0;
-  const basePhotoDur = slides.length > 0 ? Math.max(0.85, Math.min(1.45, 25 / slides.length)) : 1.0;
+  // Build crisp timeline
+  const introDur = 1.6;
+  const basePhotoDur = slides.length > 0 ? Math.max(0.85, Math.min(1.2, 24 / slides.length)) : 1.0;
 
   let cursor = introDur;
   for (const sl of slides) {
-    const extraRead = sl.caption.length > 65 ? 0.6 : (sl.caption.length > 35 ? 0.28 : 0);
+    const extraRead = sl.caption.length > 65 ? 0.4 : (sl.caption.length > 35 ? 0.2 : 0);
     let dur = basePhotoDur + extraRead;
     if (sl.isRealVideo) {
       dur = Math.max(1.2, sl.vidDuration || 3.0);
@@ -498,70 +774,72 @@ export async function exportRecapVideo(config, onProgress) {
     cursor += dur;
   }
 
-  if (probeCtx) {
-    try { await probeCtx.close(); } catch { /* ignore */ }
-    probeCtx = null;
-  }
-
   const slidesEnd = cursor;
-  const heartDur = 3.6; // Crisp, fast heart formation + "Seni çook seviyorum ♥" hold
+  const heartDur = 3.5;
   const totalDur = slidesEnd + heartDur;
 
-  // Precompute closing heart positions for ALL individual memories along ONE single heart!
+  // Pre-build polaroid heart tiles
   const heartSources = rawItems.length > 0 ? rawItems : slides;
   const heartCount = Math.max(12, heartSources.length);
   const heartItems = [];
-  const minDim = Math.min(width, height);
   let tileSize;
-  if (heartCount <= 16) tileSize = 132;
-  else if (heartCount <= 26) tileSize = 114;
-  else if (heartCount <= 38) tileSize = 98;
-  else if (heartCount <= 52) tileSize = 84;
-  else if (heartCount <= 70) tileSize = 72;
-  else tileSize = Math.max(48, Math.round(minDim * 0.056));
+  if (heartCount <= 16) tileSize = 96;
+  else if (heartCount <= 26) tileSize = 84;
+  else if (heartCount <= 38) tileSize = 72;
+  else if (heartCount <= 52) tileSize = 62;
+  else if (heartCount <= 70) tileSize = 54;
+  else tileSize = 44;
   const tileH = Math.round(tileSize * 1.12);
 
-  // ALWAYS a single crisp heart curve (no second inner heart!)
-  const baseScale = heartCount > 44 ? (minDim / 35.5) : (minDim / 38);
+  const baseScale = heartCount > 44 ? (width / 36.2) : (width / 38.5);
   const positions = buildEvenHeartPoints(heartCount, baseScale);
+
+  const tileCanvasCache = new Map();
+  const getTileCanvas = (src) => {
+    const key = src ? (src.mediaId || src.date + src.caption) : '__empty__';
+    if (tileCanvasCache.has(key)) return tileCanvasCache.get(key);
+    const tc = document.createElement('canvas');
+    tc.width = tileSize + 6;
+    tc.height = tileH + 6;
+    const tctx = tc.getContext('2d');
+    tctx.fillStyle = '#fdf9ef';
+    tctx.strokeStyle = '#241d2e';
+    tctx.lineWidth = 2;
+    tctx.fillRect(3, 3, tileSize, tileH);
+    tctx.strokeRect(3, 3, tileSize, tileH);
+    if (src && src.thumb) {
+      const pad = 4;
+      const imgSz = tileSize - pad * 2;
+      drawImageCover(tctx, src.thumb, 3 + pad, 3 + pad, imgSz, imgSz);
+    }
+    tileCanvasCache.set(key, tc);
+    return tc;
+  };
 
   for (let i = 0; i < heartCount; i++) {
     const src = heartSources.length > 0 ? heartSources[i % heartSources.length] : null;
     heartItems.push({
-      thumb: src ? src.thumb : null,
+      tile: getTileCanvas(src),
       tx: width / 2 + positions[i].x,
-      ty: height / 2 + positions[i].y + 18,
-      rot: Math.sin(i * 2.7) * (heartCount > 40 ? 0.14 : 0.21),
-      delay: (i / heartCount) * 0.95
+      ty: height / 2 + positions[i].y + 10,
+      rot: Math.sin(i * 2.7) * (heartCount > 40 ? 0.13 : 0.19),
+      delay: (i / heartCount) * 1.0
     });
   }
 
-  const fps = 24;
-  // ONE single reusable active <video> element ATTACHED offscreen to document.body!
-  // Detached <video> elements get aggressively throttled/frozen by Chrome & iOS Safari after a few seconds.
-  const activeVidEl = document.createElement('video');
-  activeVidEl.playsInline = true;
-  activeVidEl.loop = false;
-  activeVidEl.preload = 'auto';
-  activeVidEl.muted = false;
-  activeVidEl.setAttribute('aria-hidden', 'true');
-  activeVidEl.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
-  document.body.appendChild(activeVidEl);
-
-  // Set up Web Audio mixing bus with a dedicated vidGain node (NEVER flip .muted on a MediaElementSource!)
+  // ==================== AUDIO MIXING BUS ====================
+  const fps = 25;
   let mixCtx = null;
   let audioDest = null;
   let songBuffer = null;
   let songFallbackEl = null;
   let songGain = null;
-  let vidGain = null;
   let songNode = null;
   let songOffset = 0;
   let songStartedAt = 0;
   let songPlaying = false;
   const hasAudibleVideos = slides.some(s => s.isRealVideo && s.hasAudio);
 
-  // Pick export song: dedicated export song -> general custom song -> first enabled month track
   const firstMonthTrack = Array.isArray(config.audioTracks)
     ? config.audioTracks.find(t => t && t.enabled !== false && t.mediaId)
     : null;
@@ -579,7 +857,6 @@ export async function exportRecapVideo(config, onProgress) {
       }
       audioDest = mixCtx.createMediaStreamDestination();
 
-      // Tiny silent keep-alive oscillator so MediaRecorder never drops the audio track during pauses/gaps
       const keepOsc = mixCtx.createOscillator();
       const keepGain = mixCtx.createGain();
       keepGain.gain.value = 0.00001;
@@ -597,7 +874,6 @@ export async function exportRecapVideo(config, onProgress) {
           new Promise((res) => setTimeout(() => res(null), 12000))
         ]);
         if (rec && rec.blob) {
-          // Try crisp Web Audio decoding first (with timeout); fallback to HTMLAudioElement source
           try {
             const ab = await rec.blob.arrayBuffer();
             songBuffer = await Promise.race([
@@ -612,7 +888,7 @@ export async function exportRecapVideo(config, onProgress) {
             au.loop = true;
             au.preload = 'auto';
             await new Promise((res) => {
-              const to = setTimeout(res, 3000);
+              const to = setTimeout(res, 2500);
               au.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
               au.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
               try { au.load(); } catch { clearTimeout(to); res(); }
@@ -621,24 +897,8 @@ export async function exportRecapVideo(config, onProgress) {
               const elSrc = mixCtx.createMediaElementSource(au);
               elSrc.connect(songGain);
               songFallbackEl = au;
-            } catch (srcErr) {
-              console.warn('HTMLAudio fallback source failed:', srcErr);
-            }
+            } catch { /* ignore */ }
           }
-        }
-      }
-
-      // Connect the SINGLE reusable activeVidEl ONCE to the audio bus through a dedicated GainNode!
-      // Controlling volume via vidGain (instead of toggling .muted) prevents Chrome A/V pipeline stalls after July.
-      if (hasAudibleVideos) {
-        try {
-          const srcNode = mixCtx.createMediaElementSource(activeVidEl);
-          vidGain = mixCtx.createGain();
-          vidGain.gain.value = 0;
-          srcNode.connect(vidGain);
-          vidGain.connect(audioDest);
-        } catch (err) {
-          console.warn('Single video audio route warning:', err);
         }
       }
     }
@@ -684,36 +944,38 @@ export async function exportRecapVideo(config, onProgress) {
     songPlaying = false;
   };
 
+  // Standard auto-sampled captureStream(fps) — NO captureStream(0)/requestFrame() stalls!
   const videoStream = canvas.captureStream(fps);
   const combinedTracks = [...videoStream.getVideoTracks()];
-  if (audioDest) {
-    combinedTracks.push(...audioDest.stream.getAudioTracks());
-  }
+  if (audioDest) combinedTracks.push(...audioDest.stream.getAudioTracks());
   const stream = new MediaStream(combinedTracks);
 
-  // Prefer native MP4 (H.264 + AAC) in modern browsers; fall back to WebM (server.py converts via FFmpeg if installed)
+  // Widely compatible 720p codecs (Main L3.1 MP4 first -> Baseline -> VP8 WebM -> VP9 WebM)
   const mimeCandidates = audioDest
     ? [
+        'video/mp4;codecs=avc1.4D401F,mp4a.40.2',
         'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-        'video/mp4;codecs=avc1,mp4a.40.2',
-        'video/mp4;codecs=h264,aac',
         'video/mp4',
-        'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9,opus',
         'video/webm'
       ]
     : [
+        'video/mp4;codecs=avc1.4D401F',
         'video/mp4;codecs=avc1.42E01E',
-        'video/mp4;codecs=avc1',
         'video/mp4',
+        'video/webm;codecs=vp8',
         'video/webm;codecs=vp9',
         'video/webm'
       ];
   const supportedMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
   const isNativeMp4 = supportedMime.startsWith('video/mp4');
 
-  const recOpts = { videoBitsPerSecond: 4_000_000 };
+  // Sharp 4.5 Mbps for 720x1280 @ 25fps (zero encoder choke, crisp on phones & WhatsApp!)
+  const recOpts = { videoBitsPerSecond: 4_500_000 };
   if (supportedMime) recOpts.mimeType = supportedMime;
+  if (audioDest) recOpts.audioBitsPerSecond = 160_000;
+
   const recorder = new MediaRecorder(stream, recOpts);
   const chunks = [];
   recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -722,23 +984,22 @@ export async function exportRecapVideo(config, onProgress) {
     recorder.onstop = () => resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
   });
 
+  // Start WITHOUT timeslice so container header & duration stay intact
   recorder.start();
-  // Start export background song right away on intro!
+  const recStartedWall = performance.now();
   startSong();
 
-  const p1 = (config.characters[0]?.name || '').toLocaleUpperCase('tr-TR');
-  const p2 = (config.characters[1]?.name || '').toLocaleUpperCase('tr-TR');
-  const stars = Array.from({ length: 120 }, () => ({
+  const stars = Array.from({ length: 95 }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
-    r: Math.random() < 0.25 ? 4 : 2.5,
+    r: Math.random() < 0.25 ? 3 : 2,
     ph: Math.random() * Math.PI * 2
   }));
-  const floatHearts = Array.from({ length: 18 }, () => ({
-    x: 80 + Math.random() * (width - 160),
+  const floatHearts = Array.from({ length: 16 }, () => ({
+    x: 48 + Math.random() * (width - 96),
     y: Math.random() * height,
-    sp: 28 + Math.random() * 44,
-    sz: 12 + Math.random() * 14,
+    sp: 32 + Math.random() * 44,
+    sz: 14 + Math.random() * 14,
     ph: Math.random() * Math.PI * 2
   }));
 
@@ -752,56 +1013,175 @@ export async function exportRecapVideo(config, onProgress) {
     }
   }
 
+  // Fresh IN-VIEWPORT <video> element inside #export-video-slot (right behind opaque preview canvas)
+  // so Chrome & iOS Safari never throttle the video decoder!
+  let currentVid = null;
+  let currentVidSrcNode = null;
+  let currentVidGainNode = null;
   let activeSlideIdx = -1;
   let videoReadyForSlide = false;
-  let videoSlideStartedWall = 0;
+  let videoWaitStartedWall = 0;
   let lastVidTime = -1;
   let lastVidMoveWall = 0;
-  let waitPausedMs = 0;
-  let waitStartedWall = 0;
-  const startWall = performance.now();
+  let mediaTime = 0;
+  let lastTickWall = performance.now();
+  let lastProgAt = 0;
 
-  const stopActiveVideo = () => {
-    if (vidGain && mixCtx) {
-      try { vidGain.gain.setValueAtTime(0, mixCtx.currentTime); } catch { /* ignore */ }
+  const destroyCurrentVideo = () => {
+    if (currentVidSrcNode) {
+      try { currentVidSrcNode.disconnect(); } catch { /* ignore */ }
+      currentVidSrcNode = null;
     }
-    try {
-      activeVidEl.pause();
-      activeVidEl.removeAttribute('src');
-      activeVidEl.load();
-    } catch { /* ignore */ }
+    if (currentVidGainNode) {
+      try { currentVidGainNode.disconnect(); } catch { /* ignore */ }
+      currentVidGainNode = null;
+    }
+    if (currentVid) {
+      try {
+        currentVid.pause();
+        currentVid.removeAttribute('src');
+        currentVid.load();
+        currentVid.remove();
+      } catch { /* ignore */ }
+      currentVid = null;
+    }
     videoReadyForSlide = false;
     lastVidTime = -1;
     lastVidMoveWall = 0;
   };
 
+  const spawnFreshVideoForSlide = (idx, sl) => {
+    destroyCurrentVideo();
+    const vid = document.createElement('video');
+    vid.playsInline = true;
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('webkit-playsinline', '');
+    vid.loop = false;
+    vid.preload = 'auto';
+    vid.muted = !sl.hasAudio;
+    vid.setAttribute('aria-hidden', 'true');
+    if (videoSlot) {
+      videoSlot.appendChild(vid);
+    } else {
+      vid.style.cssText = 'position:fixed;left:0;top:0;width:120px;height:120px;opacity:0.01;pointer-events:none;z-index:-1;';
+      document.body.appendChild(vid);
+    }
+
+    currentVid = vid;
+    videoReadyForSlide = false;
+    const now = performance.now();
+    videoWaitStartedWall = now;
+    lastVidTime = -1;
+    lastVidMoveWall = now;
+
+    if (sl.hasAudio && mixCtx && audioDest) {
+      pauseSong();
+      try {
+        const srcNode = mixCtx.createMediaElementSource(vid);
+        const vGain = mixCtx.createGain();
+        vGain.gain.value = 0.95;
+        srcNode.connect(vGain);
+        vGain.connect(audioDest);
+        currentVidSrcNode = srcNode;
+        currentVidGainNode = vGain;
+      } catch { /* ignore */ }
+    } else {
+      startSong();
+    }
+
+    const startWithUrl = (srcUrl) => {
+      if (currentVid !== vid || activeSlideIdx !== idx || !srcUrl) return;
+      vid.src = srcUrl;
+      vid.addEventListener('error', () => {
+        if (currentVid === vid) videoReadyForSlide = true;
+      }, { once: true });
+      const p = vid.play();
+      if (p && p.catch) {
+        p.catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+        });
+      }
+    };
+
+    if (sl.blobUrl) {
+      startWithUrl(sl.blobUrl);
+    } else if (videoBlobCache.has(idx)) {
+      videoBlobCache.get(idx).then((u) => startWithUrl(u || sl.videoSrc));
+    } else {
+      prefetchVideoSlide(idx);
+      startWithUrl(sl.videoSrc);
+    }
+  };
+
+  let stopped = false;
+  let timerId = null;
+  const frameMs = Math.round(1000 / fps);
+
   await new Promise((resolveLoop) => {
-    function tick() {
+    const tick = () => {
+      if (stopped) return;
       const nowWall = performance.now();
-      let t = (nowWall - startWall - waitPausedMs) / 1000;
+      const rawDt = Math.max(0, (nowWall - lastTickWall) / 1000);
+      lastTickWall = nowWall;
+      // Clamped dt guarantees monotonic smooth progress (never skips a whole month!)
+      const dt = Math.min(0.08, rawDt);
+
+      // Peek current slide for video ready hold
+      let peekIdx = -1;
+      let peekSl = null;
+      if (mediaTime >= introDur && mediaTime < slidesEnd && slides.length > 0) {
+        peekIdx = slides.findIndex((s) => mediaTime >= s.startAt && mediaTime < s.endAt);
+        if (peekIdx < 0) peekIdx = slides.length - 1;
+        peekSl = slides[peekIdx];
+      }
+
+      // Advance timeline unless waiting briefly (<=2s) for a fresh video's very first decoded frame
+      let holdTimeline = false;
+      if (peekSl && peekSl.isRealVideo && peekIdx === activeSlideIdx && currentVid && !videoReadyForSlide) {
+        if (currentVid.readyState >= 2 && currentVid.videoWidth > 0) {
+          videoReadyForSlide = true;
+          lastVidMoveWall = nowWall;
+          lastVidTime = currentVid.currentTime || 0;
+        } else if (nowWall - videoWaitStartedWall < 2000) {
+          holdTimeline = true;
+        } else {
+          videoReadyForSlide = true;
+          lastVidMoveWall = nowWall;
+        }
+      }
+      if (!holdTimeline) {
+        mediaTime += dt;
+      }
+
+      const t = mediaTime;
       drawStars(t);
 
+      let labelForStatus = 'KAYDEDİLİYOR';
+
       if (t < introDur) {
-        const a = Math.min(1, t / 0.65);
-        const pop = 0.92 + Math.min(1, t / 0.55) * 0.08;
+        labelForStatus = 'GİRİŞ';
+        const a = Math.min(1, t / 0.5);
+        const pop = 0.92 + Math.min(1, t / 0.45) * 0.08;
         ctx.save();
         ctx.globalAlpha = a;
         ctx.translate(width / 2, height / 2);
         ctx.scale(pop, pop);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe27a';
-        ctx.font = '400 50px "Press Start 2P", "Tiny5", "Pixelify Sans", monospace';
+        ctx.font = '400 38px "Press Start 2P", "Tiny5", "Pixelify Sans", monospace';
         ctx.fillText(`${p1} ♥ ${p2}`, 0, -24);
         ctx.fillStyle = '#fdf9ef';
-        ctx.font = '600 36px "Mali", "Fredoka", sans-serif';
-        ctx.fillText(config.meta.titleSub || `bizim ${config.meta.year} yılımız`, 0, 48);
+        ctx.font = '600 28px "Mali", "Fredoka", sans-serif';
+        ctx.fillText(config.meta.titleSub || `bizim ${config.meta.year} yılımız`, 0, 38);
         ctx.restore();
       } else if (t < slidesEnd && slides.length > 0) {
         let idx = slides.findIndex((s) => t >= s.startAt && t < s.endAt);
         if (idx < 0) idx = slides.length - 1;
         const sl = slides[idx];
+        labelForStatus = `${sl.date}${sl.isRealVideo ? ' 🎬' : ''}`;
 
-        // Prefetch the next 2 upcoming video slides quietly while current slides play
+        // Quietly prefetch next upcoming video blob in background
         for (let k = idx + 1; k < slides.length && k <= idx + 6; k++) {
           if (slides[k].isRealVideo && !videoBlobCache.has(k)) {
             prefetchVideoSlide(k);
@@ -809,237 +1189,102 @@ export async function exportRecapVideo(config, onProgress) {
           }
         }
 
-        // Start/stop video playback using the SINGLE DOM-attached activeVidEl (zero decoder leak, zero throttle!)
         if (idx !== activeSlideIdx) {
-          stopActiveVideo();
           activeSlideIdx = idx;
-          waitStartedWall = 0;
           if (sl.isRealVideo && (sl.blobUrl || sl.videoSrc)) {
-            videoReadyForSlide = false;
-            waitStartedWall = nowWall;
-            videoSlideStartedWall = nowWall;
-            lastVidTime = -1;
-            lastVidMoveWall = nowWall;
-
-            const startPlayWithUrl = (srcUrl) => {
-              if (activeSlideIdx !== idx || !srcUrl) return;
-              activeVidEl.src = srcUrl;
-              activeVidEl.currentTime = 0;
-              if (sl.hasAudio && vidGain && mixCtx) {
-                pauseSong();
-                try { vidGain.gain.setValueAtTime(0.95, mixCtx.currentTime); } catch { /* ignore */ }
-              } else {
-                startSong();
-                if (vidGain && mixCtx) {
-                  try { vidGain.gain.setValueAtTime(0, mixCtx.currentTime); } catch { /* ignore */ }
-                }
-              }
-              if (!vidGain) activeVidEl.muted = !sl.hasAudio;
-              const p = activeVidEl.play();
-              if (p && p.catch) {
-                p.catch(() => {
-                  activeVidEl.muted = true;
-                  activeVidEl.play().catch(() => {});
-                });
-              }
-            };
-
-            if (sl.blobUrl) {
-              startPlayWithUrl(sl.blobUrl);
-            } else if (videoBlobCache.has(idx)) {
-              videoBlobCache.get(idx).then((u) => startPlayWithUrl(u || sl.videoSrc));
-            } else {
-              prefetchVideoSlide(idx);
-              startPlayWithUrl(sl.videoSrc);
-            }
+            spawnFreshVideoForSlide(idx, sl);
           } else {
+            destroyCurrentVideo();
             startSong();
           }
         }
 
-        // Wait cleanly up to 2.2s for video first frame; also detect/nudge any mid-playback stalls!
-        if (sl.isRealVideo && !videoReadyForSlide) {
-          if (activeVidEl.readyState >= 2 && activeVidEl.videoWidth > 0) {
-            videoReadyForSlide = true;
-            waitStartedWall = 0;
-            lastVidMoveWall = nowWall;
-            lastVidTime = activeVidEl.currentTime || 0;
-          } else if (waitStartedWall > 0 && nowWall - waitStartedWall < 2200) {
-            waitPausedMs += Math.round(1000 / fps);
-            t = (nowWall - startWall - waitPausedMs) / 1000;
-          } else {
-            videoReadyForSlide = true;
-            waitStartedWall = 0;
-            lastVidMoveWall = nowWall;
-          }
-        } else if (sl.isRealVideo) {
-          const curVT = activeVidEl.currentTime || 0;
-          if (Math.abs(curVT - lastVidTime) > 0.01) {
+        // Gentle stall check during live video playback
+        if (sl.isRealVideo && currentVid && videoReadyForSlide) {
+          const curVT = currentVid.currentTime || 0;
+          if (Math.abs(curVT - lastVidTime) > 0.015) {
             lastVidTime = curVT;
             lastVidMoveWall = nowWall;
-          } else if (!activeVidEl.ended && nowWall - lastVidMoveWall > 1200) {
-            // Video stalled mid-playback — gently nudge decoder & keep playing!
-            try {
-              activeVidEl.currentTime = Math.min(Math.max(0, sl.vidDuration - 0.1), curVT + 0.05);
-              activeVidEl.play().catch(() => {});
-            } catch { /* ignore */ }
-            lastVidMoveWall = nowWall;
+          } else if (!currentVid.ended && nowWall - lastVidMoveWall > 1800) {
+            try { currentVid.play().catch(() => {}); } catch { /* ignore */ }
+            if (nowWall - lastVidMoveWall > 3600) {
+              mediaTime = sl.endAt; // Skip only this single stalled video cleanly
+            }
           }
-          // If video finished naturally slightly early, advance smoothly to the next slide
-          if (activeVidEl.ended && (nowWall - videoSlideStartedWall > 600) && t < sl.endAt - 0.15) {
-            waitPausedMs -= Math.round((sl.endAt - t) * 1000);
-            t = sl.endAt;
+          if (currentVid.ended && t - sl.startAt > 0.5 && t < sl.endAt - 0.1) {
+            mediaTime = sl.endAt;
           }
         }
 
+        // Top 9:16 couple & month header
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(255, 226, 122, 0.94)';
+        ctx.font = '400 18px "Press Start 2P", "Tiny5", "Pixelify Sans", monospace';
+        ctx.fillText(`${p1} ♥ ${p2}`, width / 2, 68);
+        ctx.fillStyle = 'rgba(253, 249, 239, 0.78)';
+        ctx.font = '600 17px "Tiny5", "Pixelify Sans", monospace';
+        ctx.fillText(sl.card.headerMonth, width / 2, 100);
+
         const localT = Math.max(0, Math.min(1, (t - sl.startAt) / sl.dur));
-        const enterEase = Math.min(1, localT * 3.8);
-        const scale = 0.92 + Math.sin(enterEase * Math.PI * 0.5) * 0.08;
-        const rot = ((idx % 2 === 0 ? -1 : 1) * 0.025) * (1 - localT * 0.35);
+        const enterEase = Math.min(1, localT * 4.5);
+        const scale = 0.94 + Math.sin(enterEase * Math.PI * 0.5) * 0.06;
+        const rot = ((idx % 2 === 0 ? -1 : 1) * 0.015) * (1 - localT * 0.35);
 
         ctx.save();
-        ctx.translate(width / 2, height / 2);
+        ctx.translate(width / 2, height / 2 + 24);
         ctx.rotate(rot);
         ctx.scale(scale, scale);
 
-        // Calculate wrapped caption FIRST so the Polaroid ALWAYS fits photo + full caption inside 1080x1080!
-        const framePadX = 28;
-        const framePadTop = 26;
-        const gapBelowMedia = 24;
-        const framePadBottom = 26;
-        const maxFrameW = 920;
-        const maxFrameH = 920;
+        const c = sl.card;
+        ctx.drawImage(c.cardCanvas, -c.cardW / 2, -c.cardH / 2);
 
-        // First figure out photo natural width so caption knows its line width
-        const ratio = Math.max(0.45, Math.min(2.2, sl.natW / Math.max(1, sl.natH)));
-        const maxTextAreaH = 260;
-        const capInfoInit = sl.caption
-          ? fitCaptionLayout(ctx, sl.caption, maxFrameW - framePadX * 2 - 20, maxTextAreaH)
-          : { fontSize: 26, lineHeight: 34, lines: [], totalH: 0 };
-
-        const bottomAreaH = sl.caption ? (gapBelowMedia + capInfoInit.totalH + framePadBottom) : 44;
-        const maxMediaH = Math.max(360, maxFrameH - framePadTop - bottomAreaH);
-        const maxMediaW = maxFrameW - framePadX * 2;
-
-        let pw = maxMediaW;
-        let ph = Math.round(pw / ratio);
-        if (ph > maxMediaH) {
-          ph = maxMediaH;
-          pw = Math.round(ph * ratio);
-        }
-        // Keep frame wide enough for comfortable multi-line captions
-        const minContentW = sl.caption.length > 35 ? 640 : 480;
-        const contentW = Math.max(pw, Math.min(maxMediaW, minContentW));
-
-        // Re-wrap caption to exact frame content width
-        const capInfo = sl.caption
-          ? fitCaptionLayout(ctx, sl.caption, contentW - 18, maxTextAreaH)
-          : { fontSize: 26, lineHeight: 34, lines: [], totalH: 0 };
-
-        const finalBottomH = sl.caption ? (gapBelowMedia + capInfo.totalH + framePadBottom) : 44;
-        const fw = contentW + framePadX * 2;
-        const fh = framePadTop + ph + finalBottomH;
-
-        // Soft drop shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-        ctx.fillRect(-fw / 2 + 12, -fh / 2 + 16, fw, fh);
-
-        // Polaroid cream card
-        ctx.fillStyle = '#fdf9ef';
-        ctx.strokeStyle = '#241d2e';
-        ctx.lineWidth = 10;
-        ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
-        ctx.strokeRect(-fw / 2, -fh / 2, fw, fh);
-
-        // Washi tape accent on top
-        ctx.save();
-        ctx.rotate(-0.03);
-        ctx.fillStyle = 'rgba(235, 224, 168, 0.88)';
-        ctx.fillRect(-74, -fh / 2 - 18, 148, 34);
-        ctx.restore();
-
-        // Dark backdrop if photo is narrower than contentW (for ultra-tall portrait photos with long notes)
-        const mediaY = -fh / 2 + framePadTop;
-        if (contentW > pw + 2) {
-          ctx.fillStyle = '#231f2e';
-          ctx.fillRect(-contentW / 2, mediaY, contentW, ph);
-        }
-
-        // Draw photo or LIVE playing video frame from the single reusable decoder!
         if (sl.isRealVideo) {
-          if (activeVidEl.readyState >= 2 && activeVidEl.videoWidth > 0) {
-            ctx.drawImage(activeVidEl, -pw / 2, mediaY, pw, ph);
+          if (currentVid && currentVid.readyState >= 2 && currentVid.videoWidth > 0) {
+            ctx.drawImage(currentVid, c.mediaRelX, c.mediaRelY, c.mediaW, c.mediaH);
           } else if (sl.thumb) {
-            ctx.drawImage(sl.thumb, -pw / 2, mediaY, pw, ph);
+            ctx.drawImage(sl.thumb, c.mediaRelX, c.mediaRelY, c.mediaW, c.mediaH);
           }
-        } else {
-          ctx.drawImage(sl.el, -pw / 2, mediaY, pw, ph);
-        }
+          ctx.font = '400 18px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
+          const dWidth = Math.ceil(ctx.measureText(sl.date).width) + 22;
+          const bx = c.mediaRelX + 10;
+          const by = c.mediaRelY + c.mediaH - 42;
+          ctx.fillStyle = 'rgba(24, 22, 34, 0.88)';
+          ctx.fillRect(bx, by, dWidth, 32);
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(sl.date, bx + 11, by + 16);
 
-        // Subtle media border
-        ctx.strokeStyle = '#2b2434';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(-pw / 2, mediaY, pw, ph);
-
-        // Dynamic-width date badge
-        ctx.font = '400 20px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
-        const dWidth = Math.ceil(ctx.measureText(sl.date).width) + 26;
-        const badgeX = -pw / 2 + 12;
-        const badgeY = mediaY + ph - 48;
-        ctx.fillStyle = 'rgba(24, 22, 34, 0.88)';
-        ctx.fillRect(badgeX, badgeY, dWidth, 36);
-        ctx.fillStyle = '#fff';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(sl.date, badgeX + 13, badgeY + 19);
-
-        // Small play icon pill on real videos
-        if (sl.isRealVideo) {
           ctx.fillStyle = 'rgba(24, 22, 34, 0.78)';
-          ctx.fillRect(pw / 2 - 48, mediaY + 12, 36, 32);
+          ctx.fillRect(c.mediaRelX + c.mediaW - 44, c.mediaRelY + 10, 34, 30);
           ctx.fillStyle = '#fff';
           ctx.beginPath();
-          ctx.moveTo(pw / 2 - 35, mediaY + 20);
-          ctx.lineTo(pw / 2 - 35, mediaY + 36);
-          ctx.lineTo(pw / 2 - 21, mediaY + 28);
+          ctx.moveTo(c.mediaRelX + c.mediaW - 32, c.mediaRelY + 17);
+          ctx.lineTo(c.mediaRelX + c.mediaW - 32, c.mediaRelY + 33);
+          ctx.lineTo(c.mediaRelX + c.mediaW - 19, c.mediaRelY + 25);
           ctx.closePath();
           ctx.fill();
         }
-
-        // Multi-line wrapped caption — every single line visible!
-        if (capInfo.lines.length > 0) {
-          ctx.font = `600 ${capInfo.fontSize}px "Mali", "Fredoka", sans-serif`;
-          ctx.fillStyle = '#261e2e';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          const textStartY = mediaY + ph + gapBelowMedia;
-          capInfo.lines.forEach((line, li) => {
-            ctx.fillText(line, 0, textStartY + li * capInfo.lineHeight);
-          });
-        }
-
         ctx.restore();
       } else {
-        // Closing Heart Collage with "Seni çook seviyorum ♥"
+        labelForStatus = 'KAPANIŞ ♥';
         if (activeSlideIdx !== -2) {
-          stopActiveVideo();
+          destroyCurrentVideo();
           activeSlideIdx = -2;
         }
-        // Make sure export song resumes for the closing heart scene!
         startSong();
         const ht = Math.max(0, t - slidesEnd);
 
-        // Smooth audio fade-out in final 0.8s
         if (songGain && mixCtx && t > totalDur - 0.8) {
           const remain = Math.max(0, totalDur - t) / 0.8;
           songGain.gain.setTargetAtTime(0.85 * remain, mixCtx.currentTime, 0.06);
         }
 
-        // Soft floating hearts in background
         ctx.save();
         for (const fh of floatHearts) {
           const fy = ((fh.y - ht * fh.sp) % (height + 80) + (height + 80)) % (height + 80) - 40;
-          const fx = fh.x + Math.sin(ht * 1.4 + fh.ph) * 20;
+          const fx = fh.x + Math.sin(ht * 1.4 + fh.ph) * 18;
           ctx.globalAlpha = 0.22;
           ctx.fillStyle = '#ff99b8';
           ctx.font = `${fh.sz}px sans-serif`;
@@ -1048,87 +1293,80 @@ export async function exportRecapVideo(config, onProgress) {
         }
         ctx.restore();
 
-        // Draw every Polaroid flying into its heart coordinate at a smooth, EVEN, constant pace!
         for (let i = 0; i < heartItems.length; i++) {
           const item = heartItems[i];
           const p = Math.max(0, Math.min(1, (ht - item.delay) / 0.48));
           if (p <= 0) continue;
-          const ease = p; // Constant even speed (no fast-start/slow-end distortion)
-          const x = width / 2 + (item.tx - width / 2) * ease;
-          const y = height / 2 + (item.ty - height / 2) * ease;
-          const sc = 0.25 + 0.75 * ease;
+          const x = width / 2 + (item.tx - width / 2) * p;
+          const y = height / 2 + (item.ty - height / 2) * p;
+          const sc = 0.28 + 0.72 * p;
 
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(item.rot * p);
           ctx.scale(sc, sc);
-          ctx.fillStyle = '#fdf9ef';
-          ctx.strokeStyle = '#241d2e';
-          ctx.lineWidth = 3;
-          ctx.fillRect(-tileSize / 2, -tileH / 2, tileSize, tileH);
-          ctx.strokeRect(-tileSize / 2, -tileH / 2, tileSize, tileH);
-          if (item.thumb) {
-            const pad = 5;
-            const imgSz = tileSize - pad * 2;
-            drawImageCover(ctx, item.thumb, -imgSz / 2, -tileH / 2 + pad, imgSz, imgSz);
-          }
+          ctx.drawImage(item.tile, -item.tile.width / 2, -item.tile.height / 2);
           ctx.restore();
         }
 
-        // Center romantic message inside the heart!
-        const msgStart = 1.15;
+        const msgStart = 1.2;
         if (ht >= msgStart) {
-          const mp = Math.min(1, (ht - msgStart) / 0.55);
+          const mp = Math.min(1, (ht - msgStart) / 0.45);
           const mEase = 1 - Math.pow(1 - mp, 3);
           const pulse = 1 + Math.sin((ht - msgStart) * 3.5) * 0.03;
 
           ctx.save();
           ctx.globalAlpha = mEase;
-          ctx.translate(width / 2, height / 2 + 12);
-          ctx.scale((0.78 + mEase * 0.22) * pulse, (0.78 + mEase * 0.22) * pulse);
+          ctx.translate(width / 2, height / 2 + 8);
+          ctx.scale((0.8 + mEase * 0.2) * pulse, (0.8 + mEase * 0.2) * pulse);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
 
-          const msgFont = heartCount > 44 ? 32 : 38;
+          const msgFont = heartCount > 44 ? 26 : 31;
           ctx.font = `700 ${msgFont}px "Mali", "Fredoka", sans-serif`;
-          ctx.lineWidth = 7;
+          ctx.lineWidth = 6;
           ctx.strokeStyle = '#1b1428';
 
-          ctx.strokeText('Seni çook', 0, -28);
+          ctx.strokeText('Seni çook', 0, -24);
           ctx.fillStyle = '#ffffff';
-          ctx.fillText('Seni çook', 0, -28);
+          ctx.fillText('Seni çook', 0, -24);
 
-          ctx.strokeText('seviyorum', 0, 18);
+          ctx.strokeText('seviyorum', 0, 14);
           ctx.fillStyle = '#ffe588';
-          ctx.fillText('seviyorum', 0, 18);
+          ctx.fillText('seviyorum', 0, 14);
 
-          ctx.font = `${msgFont + 6}px sans-serif`;
+          ctx.font = `${msgFont + 4}px sans-serif`;
           ctx.fillStyle = '#ff85ad';
-          ctx.fillText('♥', 0, 68);
+          ctx.fillText('♥', 0, 56);
           ctx.restore();
         }
       }
 
-      if (onProgress) {
-        const recPct = 18 + Math.round((t / totalDur) * 81);
-        onProgress(Math.min(99, recPct), 'KAYDEDİLİYOR...');
+      if (onProgress && nowWall - lastProgAt > 200) {
+        lastProgAt = nowWall;
+        const recPct = 13 + Math.round((t / totalDur) * 86);
+        const rem = Math.max(0, totalDur - t);
+        onProgress(Math.min(99, recPct), `${labelForStatus} (${fmtTime(rem)})`);
       }
+
       if (t >= totalDur) {
-        stopActiveVideo();
+        stopped = true;
+        destroyCurrentVideo();
         pauseSong();
-        recorder.stop();
+        try { recorder.stop(); } catch { /* ignore */ }
         resolveLoop();
       } else {
-        setTimeout(tick, Math.round(1000 / fps));
+        timerId = setTimeout(tick, frameMs);
       }
-    }
+    };
     tick();
   });
 
+  if (timerId) clearTimeout(timerId);
+  const actualDurationMs = Math.max(1000, Math.round(performance.now() - recStartedWall));
   let finalBlob = await done;
   let finalFormat = isNativeMp4 ? 'mp4' : 'webm';
-  stopActiveVideo();
-  try { activeVidEl.remove(); } catch { /* ignore */ }
+  destroyCurrentVideo();
   if (songFallbackEl) {
     try { songFallbackEl.pause(); songFallbackEl.src = ''; } catch { /* ignore */ }
   }
@@ -1137,24 +1375,22 @@ export async function exportRecapVideo(config, onProgress) {
   }
   cleanupBlobUrls();
 
-  // If browser recorded WebM, try server-side FFmpeg conversion to MP4 (when available)
   if (!isNativeMp4) {
+    finalBlob = await fixWebmDuration(finalBlob, actualDurationMs);
     try {
       const mp4Blob = await convertWebmToMp4OnServer(finalBlob);
       if (mp4Blob && mp4Blob.size > 0) {
         finalBlob = mp4Blob;
         finalFormat = 'mp4';
-      } else {
-        console.warn('Native MP4 unsupported and FFmpeg unavailable; downloading WebM fallback.');
       }
-    } catch { /* keep WebM fallback */ }
+    } catch { /* keep fixed WebM */ }
   }
 
-  if (onProgress) onProgress(100);
+  if (onProgress) onProgress(100, 'HAZIR');
   const url = URL.createObjectURL(finalBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `yilimiz-${config.meta.year}.${finalFormat}`;
+  a.download = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

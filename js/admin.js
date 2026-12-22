@@ -1,5 +1,6 @@
 // Comprehensive Admin Panel for characters, monthly photos/videos, trivia, letter, and backups
-import { TR_MONTHS, TR_MONTHS_SHORT, MONTH_DAYS_2026, getDefaultConfig, sortConfigChronologically } from './data.js';
+import { TR_MONTHS, TR_MONTHS_SHORT, MONTH_DAYS_2026, getDefaultConfig, sortConfigChronologically, getMonthName, getMonthShort } from './data.js';
+import { hasGitHubToken } from './github.js';
 import {
   saveConfig,
   mergeConfig,
@@ -137,7 +138,7 @@ export class AdminPanel {
 
     // Always make storage mode crystal clear so edits are never accidentally made without server.py
     const smInfo = getStorageModeInfo();
-    if (smInfo.mode !== 'file') {
+    if (smInfo.mode !== 'file' && !(smInfo.mode === 'static' && hasGitHubToken())) {
       const warn = document.createElement('div');
       warn.className = 'adm-card';
       warn.style.background = '#fff3cd';
@@ -308,7 +309,7 @@ export class AdminPanel {
     for (let i = 0; i < 12; i++) {
       const b = document.createElement('button');
       b.className = 'adm-month-pill' + (i === this.selectedMonth ? ' active' : '');
-      b.textContent = `${TR_MONTHS_SHORT[i]} (${this.config.months[i].memories.length})`;
+      b.textContent = `${getMonthShort(this.config, i)} (${this.config.months[i].memories.length})`;
       b.addEventListener('click', () => {
         this.selectedMonth = i;
         this.renderTab();
@@ -321,11 +322,19 @@ export class AdminPanel {
     const headerCard = document.createElement('div');
     headerCard.className = 'adm-card';
     const h3 = document.createElement('h3');
-    h3.textContent = `${TR_MONTHS[m.index]} ${this.config.meta.year} — Bölüm ${m.index + 1}`;
+    h3.textContent = `${getMonthName(this.config, m.index)} ${this.config.meta.year} — Bölüm ${m.index + 1}`;
     headerCard.appendChild(h3);
 
     const topRow = document.createElement('div');
     topRow.className = 'adm-row';
+    topRow.appendChild(this.makeField('Ay İsmi (Tabela / Takvim)', 'text', m.name || TR_MONTHS[m.index], (val) => {
+      const trimmed = val.trim();
+      m.name = (trimmed && trimmed !== TR_MONTHS[m.index]) ? trimmed : '';
+      h3.textContent = `${getMonthName(this.config, m.index)} ${this.config.meta.year} — Bölüm ${m.index + 1}`;
+      const pills = strip.querySelectorAll('.adm-month-pill');
+      if (pills[m.index]) pills[m.index].textContent = `${getMonthShort(this.config, m.index)} (${m.memories.length})`;
+      this.persist();
+    }));
     topRow.appendChild(this.makeField('Ay Alt Başlığı', 'text', m.subtitle || '', (val) => {
       m.subtitle = val;
       this.persist();
@@ -376,8 +385,8 @@ export class AdminPanel {
     note.textContent = smInfo.mode === 'file'
       ? '📁 Yüklenen tüm dosya ve değişiklikler doğrudan "project-data/" klasörüne kaydedilir ve silinince diskten silinir.'
       : (smInfo.mode === 'static'
-          ? '🌐 Canlı mod: Veriler "project-data/" klasöründen okunuyor. Kalıcı kayıt için yerel sunucuyu (baslat.bat) kullanın.'
-          : 'Yüklediğiniz fotoğraf ve videolar tarayıcınızda (IndexedDB) saklanır. Diske kaydetmek için baslat.bat ile açın.');
+        ? '🌐 Canlı mod: Veriler "project-data/" klasöründen okunuyor. Kalıcı kayıt için yerel sunucuyu (baslat.bat) kullanın.'
+        : 'Yüklediğiniz fotoğraf ve videolar tarayıcınızda (IndexedDB) saklanır. Diske kaydetmek için baslat.bat ile açın.');
     addBar.appendChild(note);
     headerCard.appendChild(addBar);
     this.body.appendChild(headerCard);
@@ -1139,8 +1148,8 @@ export class AdminPanel {
     modeNote.textContent = smInfo.mode === 'file'
       ? `Tüm fotoğraf, video, şarkı, karakter, konuşma balonu ve sürpriz sorular doğrudan proje klasöründeki "project-data/" içine gerçek dosya olarak kaydediliyor (${smInfo.mediaCount} medya dosyası). Sildiğiniz dosyalar diskten de silinir. Canlıya (Vercel vb.) alırken bu klasörü birlikte yüklemeniz yeterlidir.`
       : (smInfo.mode === 'static'
-          ? 'Şu an canlı (statik) modda çalışıyorsunuz; ziyaretçiler tüm dosyaları "project-data/" klasöründen görüyor. Düzenleme yapıp diske yazmak için yerel bilgisayarda "baslat.bat" dosyasını çalıştırın.'
-          : 'Diske gerçek dosya kaydetmek için projeyi "baslat.bat" ile açın. "baslat.bat" ilk açılışta tarayıcıdaki mevcut tüm ayarlarınızı ve fotoğraflarınızı otomatik olarak "project-data/" klasörüne taşıyacaktır.');
+        ? 'Şu an canlı (statik) modda çalışıyorsunuz; ziyaretçiler tüm dosyaları "project-data/" klasöründen görüyor. Düzenleme yapıp diske yazmak için yerel bilgisayarda "baslat.bat" dosyasını çalıştırın.'
+        : 'Diske gerçek dosya kaydetmek için projeyi "baslat.bat" ile açın. "baslat.bat" ilk açılışta tarayıcıdaki mevcut tüm ayarlarınızı ve fotoğraflarınızı otomatik olarak "project-data/" klasörüne taşıyacaktır.');
     modeCard.appendChild(modeNote);
     this.body.appendChild(modeCard);
 

@@ -9,6 +9,7 @@
 //  3) IndexedDB fallback & seamless auto-migration: if the user already has active edits in IndexedDB
 //     when first launching server.py, all settings & media are migrated straight into ./project-data/ automatically.
 import { getDefaultConfig, sortConfigChronologically } from './data.js';
+import { hasGitHubToken, readGitHubConfig, scheduleGitHubSave } from './github.js';
 
 const DB_NAME = 'yilimiz_game_db_v1';
 const DB_VERSION = 1;
@@ -54,11 +55,11 @@ export function mergeConfig(base, saved) {
       : base.characters,
     months: Array.isArray(saved.months) && saved.months.length === 12
       ? saved.months.map((m, i) => ({
-          ...base.months[i],
-          ...m,
-          memories: Array.isArray(m.memories) ? m.memories : base.months[i].memories,
-          dayModes: (m.dayModes && typeof m.dayModes === 'object') ? { ...m.dayModes } : {}
-        }))
+        ...base.months[i],
+        ...m,
+        memories: Array.isArray(m.memories) ? m.memories : base.months[i].memories,
+        dayModes: (m.dayModes && typeof m.dayModes === 'object') ? { ...m.dayModes } : {}
+      }))
       : base.months,
     trivia: Array.isArray(saved.trivia) ? saved.trivia : base.trivia,
     speechBubbles: Array.isArray(saved.speechBubbles) ? saved.speechBubbles : base.speechBubbles,
@@ -304,6 +305,14 @@ export async function loadConfig() {
   }
 
   if (storageMode === 'static' && staticConfigData) {
+    // Anahtar varsa en güncel hali doğrudan GitHub'dan oku
+    if (hasGitHubToken()) {
+      try {
+        return mergeConfig(base, await readGitHubConfig());
+      } catch (err) {
+        console.warn('GitHub okuma hatası:', err);
+      }
+    }
     // If the user made local edits without server.py, keep the newer IndexedDB config instead of wiping it on refresh.
     // When a newer project-data/config.json is deployed (Vercel), visitors always receive the deployed version.
     const idbCfg = await idbLoadConfigRaw();
@@ -334,6 +343,7 @@ export async function saveConfig(config) {
       throw new Error('Ayarlar project-data/config.json dosyasına yazılamadı');
     }
   }
+  if (storageMode === 'static' && hasGitHubToken()) scheduleGitHubSave(config);
   // Always keep a quiet mirror in IndexedDB for safety
   await idbSaveConfig(config);
 }

@@ -305,6 +305,22 @@
           </div>
         </div>
       </div>
+
+      <!-- Live 9:16 Video Export Preview Overlay (keeps canvas & video unthrottled in viewport!) -->
+      <div id="export-overlay" class="modal-backdrop hidden">
+        <div class="export-card">
+          <div class="export-title pixel-text">VİDEO HAZIRLANIYOR</div>
+          <div class="export-preview-box" id="export-preview-box">
+            <div class="export-video-slot" id="export-video-slot"></div>
+            <canvas id="export-preview-canvas" width="720" height="1280"></canvas>
+          </div>
+          <div class="export-status hand-text" id="export-status">Hazırlanıyor...</div>
+          <div class="export-bar-wrap">
+            <div class="export-bar-fill" id="export-bar-fill"></div>
+          </div>
+          <div class="export-hint hand-text">Lütfen bu pencereyi kapatmayın ve başka sekmeye geçmeyin.</div>
+        </div>
+      </div>
     </div>
   </div>
 

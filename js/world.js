@@ -1,5 +1,5 @@
 // Procedural 4-season, 12-month pixel-art world map and renderer
-import { TR_MONTHS_UPPER } from './data.js';
+import { TR_MONTHS_UPPER, getMonthUpper } from './data.js';
 import { drawCharacter, drawGiftBox } from './sprites.js';
 
 export const WORLD_W = 6200;
@@ -325,7 +325,7 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
     const thumb = thumbImages.get(st.index) || null;
     items.push({
       y: st.chestY + 12,
-      draw: () => drawChestStation(ctx, st, isDone, thumb, time, tourMode && st.index <= activeTourIdx)
+      draw: () => drawChestStation(ctx, st, isDone, thumb, time, tourMode && st.index <= activeTourIdx, getMonthUpper(config, st.index))
     });
   }
 
@@ -716,8 +716,9 @@ function drawBridge(ctx, cx, cy, w) {
   }
 }
 
-function drawChestStation(ctx, st, isDone, thumbImg, time, isTourHighlight) {
-  const { x, chestY, label } = st;
+function drawChestStation(ctx, st, isDone, thumbImg, time, isTourHighlight, customLabel) {
+  const { x, chestY } = st;
+  const label = customLabel || st.label;
   const bob = Math.sin(time * 2.4 + st.index) * 1.5;
 
   // Stone platform

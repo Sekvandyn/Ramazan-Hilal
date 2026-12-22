@@ -29,6 +29,7 @@ class AudioEngine {
     this.trackAudio = null;
     this.trackUrl = null;
     this.videoDucked = false;
+    this.finalePaused = false;
 
     // Ambient biome loop
     this.ambienceGain = null;
@@ -204,7 +205,7 @@ class AudioEngine {
 
   syncMusicState() {
     if (!this.started) return;
-    if (this.muted || this.volume <= 0 || this.videoDucked || this.exportPaused) {
+    if (this.muted || this.volume <= 0 || this.videoDucked || this.exportPaused || this.finalePaused) {
       this.stopBgmLoop();
       if (this.customAudio) this.customAudio.pause();
       if (this.trackAudio) this.trackAudio.pause();
@@ -247,10 +248,23 @@ class AudioEngine {
     }
   }
 
+  setFinalePaused(paused) {
+    this.finalePaused = Boolean(paused);
+    if (this.finalePaused) {
+      this.stopBgmLoop();
+      this.stopAmbience();
+      if (this.customAudio) this.customAudio.pause();
+      if (this.trackAudio) this.trackAudio.pause();
+    } else {
+      this.syncMusicState();
+      if (!this.muted && this.volume > 0) this.startAmbience();
+    }
+  }
+
   // ==================== BGM MUSIC BOX (richer 64-step arrangement) ====================
   startBgm() {
     this.started = true;
-    if (this.muted || this.volume <= 0 || this.videoDucked || this.exportPaused) return;
+    if (this.muted || this.volume <= 0 || this.videoDucked || this.exportPaused || this.finalePaused) return;
     if (this.trackAudio) {
       this.stopBgmLoop();
       if (this.customAudio) this.customAudio.pause();
