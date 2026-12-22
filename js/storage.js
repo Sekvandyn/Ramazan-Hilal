@@ -303,6 +303,14 @@ export async function loadConfig() {
   }
 
   if (storageMode === 'static' && staticConfigData) {
+    // If the user made local edits without server.py, keep the newer IndexedDB config instead of wiping it on refresh.
+    // When a newer project-data/config.json is deployed (Vercel), visitors always receive the deployed version.
+    const idbCfg = await idbLoadConfigRaw();
+    const diskTs = Number(staticConfigData._savedAt) || 0;
+    const idbTs = Number(idbCfg?._savedAt) || 0;
+    if (idbCfg && idbTs > diskTs) {
+      return mergeConfig(base, idbCfg);
+    }
     return mergeConfig(base, staticConfigData);
   }
 
@@ -312,6 +320,7 @@ export async function loadConfig() {
 
 export async function saveConfig(config) {
   sortConfigChronologically(config);
+  config._savedAt = Date.now();
   await detectStorageMode();
 
   if (storageMode === 'file') {

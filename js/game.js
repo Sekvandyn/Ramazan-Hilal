@@ -383,13 +383,51 @@ export class YilimizGame {
       setTimeout(() => this.resize(), 260);
     });
 
-    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    const fsBtn = document.getElementById('btn-fullscreen');
+    const fsIcon = fsBtn.querySelector('.ico-fs');
+    const appRoot = document.getElementById('app');
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean(window.navigator.standalone);
+    const getNativeFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+    const syncFsIcon = () => {
+      const active = Boolean(getNativeFsEl()) || appRoot.classList.contains('ios-fullscreen');
+      if (fsIcon) fsIcon.textContent = active ? '⤡' : '⤢';
+      fsBtn.title = active ? 'Tam ekrandan çık' : 'Tam ekran';
+    };
+    document.addEventListener('fullscreenchange', () => { syncFsIcon(); setTimeout(() => this.resize(), 120); });
+    document.addEventListener('webkitfullscreenchange', () => { syncFsIcon(); setTimeout(() => this.resize(), 120); });
+
+    fsBtn.addEventListener('click', () => {
       audio.playClick();
-      if (!document.fullscreenElement) {
-        this.stageEl.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
+      const fsEl = getNativeFsEl();
+      if (fsEl) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+        exit?.call(document)?.catch?.(() => {});
+        return;
       }
+
+      const target = document.documentElement || this.stageEl;
+      const reqFs = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen ||
+        this.stageEl.requestFullscreen || this.stageEl.webkitRequestFullscreen;
+
+      if (reqFs && !(isIOS && !window.navigator.standalone && !document.fullscreenEnabled)) {
+        try {
+          const p = reqFs.call(target);
+          if (p && typeof p.then === 'function') {
+            p.then(() => { syncFsIcon(); setTimeout(() => this.resize(), 150); }).catch(() => {
+              this.toggleIosFullscreen(appRoot, isStandalone);
+              syncFsIcon();
+            });
+          } else {
+            syncFsIcon();
+            setTimeout(() => this.resize(), 150);
+          }
+          return;
+        } catch { /* fall through to iOS immersive mode */ }
+      }
+
+      this.toggleIosFullscreen(appRoot, isStandalone);
+      syncFsIcon();
     });
 
     const audioBtn = document.getElementById('btn-audio');
@@ -1869,24 +1907,44 @@ export class YilimizGame {
       cards.push(div);
     }
 
-    // Pace stagger dynamically and briskly so all photos snap into the heart cleanly
-    const stepDelay = Math.max(15, Math.min(45, Math.round(900 / count)));
+    // Smooth GPU-accelerated (translate3d) heart formation with EVEN, steady speed (no freeze, no fast-then-slow jerk)
+    const stepDelay = Math.max(30, Math.min(62, Math.round(1650 / count)));
+    const targets = positions.map((pos, i) => ({
+      dx: pos.x,
+      dy: pos.y + 12,
+      rot: Math.sin(i * 2.7) * (count > 40 ? 9 : 13),
+      delayMs: 80 + i * stepDelay
+    }));
 
-    cards.forEach((card, i) => {
-      const pos = positions[i];
-      const rot = Math.sin(i * 2.7) * (count > 40 ? 9 : 13);
-      setTimeout(() => {
-        if (i % (count > 36 ? 2 : 1) === 0) audio.playHarpNote(i);
-        card.style.left = `${w / 2 + pos.x}px`;
-        card.style.top = `${h / 2 + pos.y + 12}px`;
-        card.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(1)`;
-      }, 60 + i * stepDelay);
-    });
+    // Force initial layout commit once before starting GPU transform transitions
+    container.getBoundingClientRect();
 
-    setTimeout(() => {
-      centerTxt.classList.add('show');
-      audio.playGiftOpen();
-    }, 60 + count * stepDelay + 180);
+    let nextIdx = 0;
+    let lastHarpAt = 0;
+    const animStart = performance.now();
+    const pump = (now) => {
+      const elapsed = now - animStart;
+      while (nextIdx < cards.length && elapsed >= targets[nextIdx].delayMs) {
+        const card = cards[nextIdx];
+        const t = targets[nextIdx];
+        card.style.opacity = '1';
+        card.style.transform = `translate3d(calc(-50% + ${t.dx.toFixed(1)}px), calc(-50% + ${t.dy.toFixed(1)}px), 0) rotate(${t.rot.toFixed(1)}deg) scale(1)`;
+        if (now - lastHarpAt > 125) {
+          audio.playHarpNote(nextIdx);
+          lastHarpAt = now;
+        }
+        nextIdx++;
+      }
+      if (nextIdx < cards.length) {
+        requestAnimationFrame(pump);
+      } else {
+        setTimeout(() => {
+          centerTxt.classList.add('show');
+          audio.playGiftOpen();
+        }, 580);
+      }
+    };
+    requestAnimationFrame(pump);
   }
 
   runTypewriterLetter() {
@@ -2017,15 +2075,27 @@ export class YilimizGame {
     requestAnimationFrame(fwLoop);
   }
 
+  toggleIosFullscreen(appRoot, isStandalone) {
+    const active = appRoot.classList.toggle('ios-fullscreen');
+    if (active) {
+      try { window.scrollTo(0, 1); } catch { /* ignore */ }
+      if (!isStandalone) {
+        this.showToast("iPhone Safari'de tam ekran için: Paylaş → Ana Ekrana Ekle");
+      }
+    }
+    setTimeout(() => this.resize(), 180);
+  }
+
   async handleSaveVideo() {
     const btn = document.getElementById('btn-save-video');
     if (btn.disabled) return;
     btn.disabled = true;
-    btn.textContent = 'KAYDEDİLİYOR... %0';
+    btn.textContent = 'HAZIRLANIYOR... %1';
     audio.setExportPaused(true);
     try {
-      const result = await exportRecapVideo(this.config, (pct) => {
-        btn.textContent = `KAYDEDİLİYOR... %${pct}`;
+      const result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
+        const prefix = phaseLabel || 'KAYDEDİLİYOR...';
+        btn.textContent = `${prefix} %${pct}`;
       });
       audio.setExportPaused(false);
       audio.playSuccess();

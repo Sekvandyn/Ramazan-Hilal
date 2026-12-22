@@ -82,6 +82,24 @@ html, body {
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
 }
 
+/* iOS Safari / immersive fullscreen fallback */
+.app-root.ios-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  height: -webkit-fill-available;
+  z-index: 9999;
+}
+
+.app-root.ios-fullscreen .stage.portrait {
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
@@ -1833,11 +1851,14 @@ html, body {
   background: #fdf9ef;
   border: 2px solid #2b2434;
   padding: 3px 3px 9px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%) scale(0);
-  transition: left 0.42s cubic-bezier(0.2, 1.25, 0.36, 1), top 0.42s cubic-bezier(0.2, 1.25, 0.36, 1), transform 0.42s cubic-bezier(0.2, 1.25, 0.36, 1);
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(0.2);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition: transform 0.56s linear, opacity 0.22s linear;
   overflow: hidden;
 }
 

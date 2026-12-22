@@ -10,11 +10,15 @@ import { drawScenePlaceholder } from './sprites.js';
 import { getMediaUrl, getMediaRecord, convertWebmToMp4OnServer } from './storage.js';
 
 async function detectVideoHasAudibleAudio(blob, vidEl, probeCtx) {
-  if (blob && probeCtx) {
+  if (blob && probeCtx && blob.size > 0 && blob.size <= 12 * 1024 * 1024) {
     try {
       const ab = await blob.arrayBuffer();
       if (ab && ab.byteLength > 0) {
-        const audioBuf = await probeCtx.decodeAudioData(ab.slice(0));
+        // Race decodeAudioData against a 2.5s timeout so mobile/live exports can never hang
+        const audioBuf = await Promise.race([
+          probeCtx.decodeAudioData(ab.slice(0)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('decode_timeout')), 2500))
+        ]);
         const channels = audioBuf.numberOfChannels || 0;
         const length = audioBuf.length || 0;
         if (channels === 0 || length === 0) return false;
@@ -33,12 +37,13 @@ async function detectVideoHasAudibleAudio(blob, vidEl, probeCtx) {
         return false;
       }
     } catch {
-      // No audio track or unsupported container for decodeAudioData — check element flags below
+      // No audio track, timeout, or unsupported container — check element flags below
     }
   }
   if (vidEl) {
     if (typeof vidEl.mozHasAudio === 'boolean') return vidEl.mozHasAudio;
     if (vidEl.audioTracks && vidEl.audioTracks.length > 0) return true;
+    if (typeof vidEl.webkitAudioDecodedByteCount === 'number' && vidEl.webkitAudioDecodedByteCount > 0) return true;
   }
   return false;
 }
@@ -199,12 +204,43 @@ export async function exportRecapVideo(config, onProgress) {
     try { await document.fonts.ready; } catch { /* ignore */ }
   }
 
-  // Temporary AudioContext to reliably detect whether uploaded videos actually have audible sound
+  // Track temporary Blob URLs so we download every file ONCE and cleanly free memory at the end
+  const createdBlobUrls = [];
+  const makeBlobUrl = (blob) => {
+    const u = URL.createObjectURL(blob);
+    createdBlobUrls.push(u);
+    return u;
+  };
+  const cleanupBlobUrls = () => {
+    for (const u of createdBlobUrls) {
+      try { URL.revokeObjectURL(u); } catch { /* ignore */ }
+    }
+    createdBlobUrls.length = 0;
+  };
+
+  // Temporary AudioContext to detect audible tracks on small/medium video blobs
   let probeCtx = null;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) probeCtx = new AC();
   } catch { /* ignore */ }
+
+  // ONE single reusable temporary <video> for probing metadata & thumbnails (never leaks hardware decoders!)
+  const probeVid = document.createElement('video');
+  probeVid.muted = true;
+  probeVid.playsInline = true;
+  probeVid.preload = 'metadata';
+
+  const totalMems = config.months.reduce((s, m) => s + (Array.isArray(m.memories) ? m.memories.length : 0), 0);
+  let loadedCount = 0;
+  const reportPrep = () => {
+    loadedCount++;
+    if (onProgress) {
+      const pct = Math.max(1, Math.min(18, Math.round((loadedCount / Math.max(1, totalMems)) * 18)));
+      onProgress(pct, 'HAZIRLANIYOR...');
+    }
+  };
+  if (onProgress) onProgress(1, 'HAZIRLANIYOR...');
 
   // Gather ALL memories (both photos AND real uploaded videos)
   const rawItems = [];
@@ -215,76 +251,103 @@ export async function exportRecapVideo(config, onProgress) {
     for (const mem of sortedMems) {
       let el = null;
       let thumb = null;
+      let blobUrl = null;
       let isVideo = mem.type === 'video';
+      let isRealVideo = false;
       let hasAudio = false;
       let natW = 480;
       let natH = 480;
       let vidDuration = 0;
 
       if (mem.mediaId && isVideo) {
-        const rec = await getMediaRecord(mem.mediaId);
-        const url = await getMediaUrl(mem.mediaId);
-        if (url) {
-          const vid = document.createElement('video');
-          vid.src = url;
-          vid.muted = true;
-          vid.playsInline = true;
-          vid.loop = false; // Play each video cleanly once for its FULL real duration!
-          vid.preload = 'auto';
+        // Fetch blob ONCE (no double-download on Vercel / live hosts!)
+        let rec = null;
+        let vUrl = null;
+        try {
+          rec = await Promise.race([
+            getMediaRecord(mem.mediaId),
+            new Promise((res) => setTimeout(() => res(null), 15000))
+          ]);
+        } catch { rec = null; }
+        if (rec && rec.blob) {
+          vUrl = makeBlobUrl(rec.blob);
+        } else {
+          vUrl = await getMediaUrl(mem.mediaId);
+        }
+
+        if (vUrl) {
+          probeVid.src = vUrl;
           await new Promise((res) => {
-            const to = setTimeout(res, 6000);
+            const to = setTimeout(res, 7000);
             const done = () => {
-              if (vid.readyState >= 2 && Number.isFinite(vid.duration) && vid.duration > 0) {
+              if (probeVid.readyState >= 1 && probeVid.videoWidth > 0) {
                 clearTimeout(to);
                 res();
               }
             };
-            vid.addEventListener('loadedmetadata', done);
-            vid.addEventListener('loadeddata', done);
-            vid.addEventListener('canplaythrough', done);
-            vid.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
-            try { vid.load(); } catch { clearTimeout(to); res(); }
+            const onErr = () => { clearTimeout(to); res(); };
+            probeVid.addEventListener('loadedmetadata', done);
+            probeVid.addEventListener('loadeddata', done);
+            probeVid.addEventListener('error', onErr, { once: true });
+            try { probeVid.load(); } catch { clearTimeout(to); res(); }
           });
 
           // Browser workaround: some WebM blobs report duration === Infinity until seeked
-          if (vid.videoWidth > 0 && (!Number.isFinite(vid.duration) || vid.duration <= 0)) {
+          if (probeVid.videoWidth > 0 && (!Number.isFinite(probeVid.duration) || probeVid.duration <= 0)) {
             await new Promise((res) => {
               const to = setTimeout(res, 1500);
-              vid.addEventListener('timeupdate', () => {
+              probeVid.addEventListener('timeupdate', () => {
                 clearTimeout(to);
-                try { vid.currentTime = 0; } catch { /* ignore */ }
+                try { probeVid.currentTime = 0; } catch { /* ignore */ }
                 res();
               }, { once: true });
-              try { vid.currentTime = 1e9; } catch { clearTimeout(to); res(); }
+              try { probeVid.currentTime = 1e9; } catch { clearTimeout(to); res(); }
             });
           }
 
-          if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-            natW = vid.videoWidth;
-            natH = vid.videoHeight;
-            vidDuration = (Number.isFinite(vid.duration) && vid.duration > 0.2) ? vid.duration : 4.0;
-            el = vid;
-            hasAudio = await detectVideoHasAudibleAudio(rec?.blob || null, vid, probeCtx);
+          if (probeVid.videoWidth > 0 && probeVid.videoHeight > 0) {
+            natW = probeVid.videoWidth;
+            natH = probeVid.videoHeight;
+            vidDuration = (Number.isFinite(probeVid.duration) && probeVid.duration > 0.2) ? probeVid.duration : 4.0;
+            blobUrl = vUrl;
+            isRealVideo = true;
+            hasAudio = await detectVideoHasAudibleAudio(rec?.blob || null, probeVid, probeCtx);
 
             // Capture a crisp still frame for the closing heart collage
-            const snap = document.createElement('canvas');
-            snap.width = 200;
-            snap.height = 200;
             try {
-              drawImageCover(snap.getContext('2d'), vid, 0, 0, 200, 200);
+              if (probeVid.readyState < 2) {
+                await new Promise((res) => {
+                  const to = setTimeout(res, 1200);
+                  probeVid.addEventListener('loadeddata', () => { clearTimeout(to); res(); }, { once: true });
+                  probeVid.addEventListener('seeked', () => { clearTimeout(to); res(); }, { once: true });
+                  try { probeVid.currentTime = Math.min(0.15, vidDuration * 0.1); } catch { clearTimeout(to); res(); }
+                });
+              }
+              const snap = document.createElement('canvas');
+              snap.width = 200;
+              snap.height = 200;
+              drawImageCover(snap.getContext('2d'), probeVid, 0, 0, 200, 200);
               thumb = snap;
             } catch {
               thumb = makeVideoPlaceholderCanvas('');
             }
           }
+
+          // Immediately release the probe decoder so hardware slots stay completely free!
+          try {
+            probeVid.pause();
+            probeVid.removeAttribute('src');
+            probeVid.load();
+          } catch { /* ignore */ }
         }
       } else if (mem.mediaId && !isVideo) {
         const url = await getMediaUrl(mem.mediaId);
         if (url) {
           const img = new Image();
+          img.crossOrigin = 'anonymous';
           img.src = url;
           await new Promise((res) => {
-            const to = setTimeout(res, 4000);
+            const to = setTimeout(res, 5000);
             img.onload = () => { clearTimeout(to); res(); };
             img.onerror = () => { clearTimeout(to); res(); };
           });
@@ -297,7 +360,7 @@ export async function exportRecapVideo(config, onProgress) {
         }
       }
 
-      if (!el) {
+      if (!isRealVideo && !el) {
         if (isVideo) {
           const vph = makeVideoPlaceholderCanvas(mem.caption || '');
           el = vph;
@@ -319,9 +382,10 @@ export async function exportRecapVideo(config, onProgress) {
       const item = {
         el,
         thumb,
-        isRealVideo: isVideo && el.tagName === 'VIDEO',
+        blobUrl,
+        isRealVideo,
         isVideo,
-        hasAudio: Boolean(isVideo && el.tagName === 'VIDEO' && hasAudio),
+        hasAudio: Boolean(isRealVideo && hasAudio),
         natW,
         natH,
         vidDuration,
@@ -334,6 +398,7 @@ export async function exportRecapVideo(config, onProgress) {
       const dKey = Number(mem.day);
       if (!byDay.has(dKey)) byDay.set(dKey, []);
       byDay.get(dKey).push(item);
+      reportPrep();
     }
 
     // Build slides for this month — keep the exact same clean Polaroid layout and shared day caption!
@@ -406,7 +471,14 @@ export async function exportRecapVideo(config, onProgress) {
     });
   }
 
-  const fps = 30;
+  const fps = 24;
+  // ONE single reusable active <video> element for all video slides (prevents hardware decoder exhaustion / freezing after July!)
+  const activeVidEl = document.createElement('video');
+  activeVidEl.playsInline = true;
+  activeVidEl.loop = false;
+  activeVidEl.preload = 'auto';
+  activeVidEl.muted = true;
+
   // Set up Web Audio mixing bus so exported video carries BOTH custom music AND live video memory sound!
   let mixCtx = null;
   let audioDest = null;
@@ -417,7 +489,6 @@ export async function exportRecapVideo(config, onProgress) {
   let songOffset = 0;
   let songStartedAt = 0;
   let songPlaying = false;
-  const videoSources = new WeakMap();
   const hasAudibleVideos = slides.some(s => s.isRealVideo && s.hasAudio);
 
   // Pick export song: dedicated export song -> general custom song -> first enabled month track
@@ -430,10 +501,15 @@ export async function exportRecapVideo(config, onProgress) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC && (musicId || hasAudibleVideos)) {
       mixCtx = new AC();
-      if (mixCtx.state === 'suspended') await mixCtx.resume().catch(() => {});
+      if (mixCtx.state === 'suspended') {
+        await Promise.race([
+          mixCtx.resume().catch(() => {}),
+          new Promise((res) => setTimeout(res, 1000))
+        ]);
+      }
       audioDest = mixCtx.createMediaStreamDestination();
 
-      // Tiny silent keep-alive oscillator so MediaRecorder never drops the Opus audio track during pauses/gaps
+      // Tiny silent keep-alive oscillator so MediaRecorder never drops the audio track during pauses/gaps
       const keepOsc = mixCtx.createOscillator();
       const keepGain = mixCtx.createGain();
       keepGain.gain.value = 0.00001;
@@ -446,49 +522,52 @@ export async function exportRecapVideo(config, onProgress) {
       songGain.connect(audioDest);
 
       if (musicId) {
-          const rec = await getMediaRecord(musicId);
-          if (rec && rec.blob) {
-            // Try crisp Web Audio decoding first; if unsupported codec/container, fall back to HTMLAudioElement source
+        const rec = await Promise.race([
+          getMediaRecord(musicId),
+          new Promise((res) => setTimeout(() => res(null), 12000))
+        ]);
+        if (rec && rec.blob) {
+          // Try crisp Web Audio decoding first (with timeout); fallback to HTMLAudioElement source
+          try {
+            const ab = await rec.blob.arrayBuffer();
+            songBuffer = await Promise.race([
+              mixCtx.decodeAudioData(ab.slice(0)),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('song_decode_timeout')), 5000))
+            ]);
+          } catch (decodeErr) {
+            console.warn('decodeAudioData fallback to HTMLAudioElement:', decodeErr);
+            const url = makeBlobUrl(rec.blob);
+            const au = new Audio();
+            au.src = url;
+            au.loop = true;
+            au.preload = 'auto';
+            await new Promise((res) => {
+              const to = setTimeout(res, 3000);
+              au.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
+              au.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
+              try { au.load(); } catch { clearTimeout(to); res(); }
+            });
             try {
-              const ab = await rec.blob.arrayBuffer();
-              songBuffer = await mixCtx.decodeAudioData(ab.slice(0));
-            } catch (decodeErr) {
-              console.warn('decodeAudioData fallback to HTMLAudioElement:', decodeErr);
-              const url = await getMediaUrl(musicId);
-              if (url) {
-                const au = new Audio();
-                au.src = url;
-                au.loop = true;
-                au.preload = 'auto';
-                await new Promise((res) => {
-                  const to = setTimeout(res, 3000);
-                  au.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
-                  au.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
-                  try { au.load(); } catch { clearTimeout(to); res(); }
-                });
-                try {
-                  const elSrc = mixCtx.createMediaElementSource(au);
-                  elSrc.connect(songGain);
-                  songFallbackEl = au;
-                } catch (srcErr) {
-                  console.warn('HTMLAudio fallback source failed:', srcErr);
-                }
-              }
+              const elSrc = mixCtx.createMediaElementSource(au);
+              elSrc.connect(songGain);
+              songFallbackEl = au;
+            } catch (srcErr) {
+              console.warn('HTMLAudio fallback source failed:', srcErr);
             }
           }
+        }
       }
 
-      // Route ONLY videos that actually have audible audio into the recording stream
-      for (const sl of slides) {
-        if (sl.isRealVideo && sl.hasAudio) {
-          try {
-            const srcNode = mixCtx.createMediaElementSource(sl.el);
-            const vGain = mixCtx.createGain();
-            vGain.gain.value = 0.95;
-            srcNode.connect(vGain);
-            vGain.connect(audioDest);
-            videoSources.set(sl.el, srcNode);
-          } catch { /* element already connected or no audio track */ }
+      // Connect the SINGLE reusable activeVidEl ONCE to the audio bus!
+      if (hasAudibleVideos) {
+        try {
+          const srcNode = mixCtx.createMediaElementSource(activeVidEl);
+          const vGain = mixCtx.createGain();
+          vGain.gain.value = 0.95;
+          srcNode.connect(vGain);
+          vGain.connect(audioDest);
+        } catch (err) {
+          console.warn('Single video audio route warning:', err);
         }
       }
     }
@@ -607,13 +686,26 @@ export async function exportRecapVideo(config, onProgress) {
     }
   }
 
-  let activeVideo = null;
   let activeSlideIdx = -1;
+  let videoReadyForSlide = false;
+  let waitPausedMs = 0;
+  let waitStartedWall = 0;
   const startWall = performance.now();
+
+  const stopActiveVideo = () => {
+    try {
+      activeVidEl.pause();
+      activeVidEl.removeAttribute('src');
+      activeVidEl.load();
+    } catch { /* ignore */ }
+    videoReadyForSlide = false;
+  };
 
   await new Promise((resolveLoop) => {
     function tick() {
-      const t = (performance.now() - startWall) / 1000;
+      const nowWall = performance.now();
+      // If current slide is waiting for a video decoder to produce its first frame, pause timeline briefly (max 2s)
+      let t = (nowWall - startWall - waitPausedMs) / 1000;
       drawStars(t);
 
       if (t < introDur) {
@@ -639,43 +731,50 @@ export async function exportRecapVideo(config, onProgress) {
         if (idx < 0) idx = slides.length - 1;
         const sl = slides[idx];
 
-        // Start/stop video playback AND pause/resume export song cleanly!
+        // Start/stop video playback using the SINGLE reusable activeVidEl (zero decoder leak!)
         if (idx !== activeSlideIdx) {
-          if (activeVideo) {
-            try { activeVideo.pause(); } catch { /* ignore */ }
-            activeVideo = null;
-          }
+          stopActiveVideo();
           activeSlideIdx = idx;
-          if (sl.isRealVideo) {
-            activeVideo = sl.el;
+          waitStartedWall = 0;
+          if (sl.isRealVideo && sl.blobUrl) {
+            videoReadyForSlide = false;
+            waitStartedWall = nowWall;
+            activeVidEl.src = sl.blobUrl;
+            activeVidEl.currentTime = 0;
             if (sl.hasAudio) {
-              // Video has audible sound: pause background song and play video with its own audio!
               pauseSong();
-              try {
-                activeVideo.currentTime = 0;
-                activeVideo.muted = false;
-                const p = activeVideo.play();
-                if (p && p.catch) {
-                  p.catch(() => {
-                    activeVideo.muted = true;
-                    activeVideo.play().catch(() => {});
-                  });
-                }
-              } catch { /* ignore */ }
+              activeVidEl.muted = false;
             } else {
-              // Silent video (no audio track or silent): keep background song playing uninterrupted!
               startSong();
-              try {
-                activeVideo.currentTime = 0;
-                activeVideo.muted = true;
-                const p = activeVideo.play();
-                if (p && p.catch) p.catch(() => {});
-              } catch { /* ignore */ }
+              activeVidEl.muted = true;
+            }
+            const p = activeVidEl.play();
+            if (p && p.catch) {
+              p.catch(() => {
+                activeVidEl.muted = true;
+                activeVidEl.play().catch(() => {});
+              });
             }
           } else {
-            // Resume export song seamlessly on photo slides!
             startSong();
           }
+        }
+
+        // Wait cleanly up to 2.0s for the video to reach readyState >= 2 so it never wastes its start frozen
+        if (sl.isRealVideo && !videoReadyForSlide) {
+          if (activeVidEl.readyState >= 2 && activeVidEl.videoWidth > 0) {
+            videoReadyForSlide = true;
+            waitStartedWall = 0;
+          } else if (waitStartedWall > 0 && nowWall - waitStartedWall < 2000) {
+            waitPausedMs += Math.round(1000 / fps);
+            t = (nowWall - startWall - waitPausedMs) / 1000;
+          } else {
+            videoReadyForSlide = true;
+            waitStartedWall = 0;
+          }
+        } else if (sl.isRealVideo && activeVidEl.paused && !activeVidEl.ended && activeVidEl.readyState >= 2) {
+          // Gently kick playback if browser auto-paused a muted/unmuted video mid-slide
+          try { activeVidEl.play().catch(() => {}); } catch { /* ignore */ }
         }
 
         const localT = Math.max(0, Math.min(1, (t - sl.startAt) / sl.dur));
@@ -751,10 +850,10 @@ export async function exportRecapVideo(config, onProgress) {
           ctx.fillRect(-contentW / 2, mediaY, contentW, ph);
         }
 
-        // Draw photo or LIVE playing video frame!
+        // Draw photo or LIVE playing video frame from the single reusable decoder!
         if (sl.isRealVideo) {
-          if (sl.el.readyState >= 2 && sl.el.videoWidth > 0) {
-            ctx.drawImage(sl.el, -pw / 2, mediaY, pw, ph);
+          if (activeVidEl.readyState >= 2 && activeVidEl.videoWidth > 0) {
+            ctx.drawImage(activeVidEl, -pw / 2, mediaY, pw, ph);
           } else if (sl.thumb) {
             ctx.drawImage(sl.thumb, -pw / 2, mediaY, pw, ph);
           }
@@ -807,9 +906,9 @@ export async function exportRecapVideo(config, onProgress) {
         ctx.restore();
       } else {
         // Closing Heart Collage with "Seni çook seviyorum ♥"
-        if (activeVideo) {
-          try { activeVideo.pause(); } catch { /* ignore */ }
-          activeVideo = null;
+        if (activeSlideIdx !== -2) {
+          stopActiveVideo();
+          activeSlideIdx = -2;
         }
         // Make sure export song resumes for the closing heart scene!
         startSong();
@@ -834,16 +933,15 @@ export async function exportRecapVideo(config, onProgress) {
         }
         ctx.restore();
 
-        // Draw every Polaroid flying quickly & crisply into its heart curve coordinate
+        // Draw every Polaroid flying into its heart coordinate at a smooth, EVEN, constant pace!
         for (let i = 0; i < heartItems.length; i++) {
           const item = heartItems[i];
-          const p = Math.max(0, Math.min(1, (ht - item.delay) / 0.38));
+          const p = Math.max(0, Math.min(1, (ht - item.delay) / 0.48));
           if (p <= 0) continue;
-          // Crisp ease out cubic (minimal overshoot to avoid distortion during fast formation)
-          const ease = 1 - Math.pow(1 - p, 3);
+          const ease = p; // Constant even speed (no fast-start/slow-end distortion)
           const x = width / 2 + (item.tx - width / 2) * ease;
           const y = height / 2 + (item.ty - height / 2) * ease;
-          const sc = Math.max(0.01, ease);
+          const sc = 0.25 + 0.75 * ease;
 
           ctx.save();
           ctx.translate(x, y);
@@ -899,12 +997,12 @@ export async function exportRecapVideo(config, onProgress) {
         }
       }
 
-      if (onProgress) onProgress(Math.min(99, Math.round((t / totalDur) * 100)));
+      if (onProgress) {
+        const recPct = 18 + Math.round((t / totalDur) * 81);
+        onProgress(Math.min(99, recPct), 'KAYDEDİLİYOR...');
+      }
       if (t >= totalDur) {
-        if (activeVideo) {
-          try { activeVideo.pause(); } catch { /* ignore */ }
-          activeVideo = null;
-        }
+        stopActiveVideo();
         pauseSong();
         recorder.stop();
         resolveLoop();
@@ -917,12 +1015,14 @@ export async function exportRecapVideo(config, onProgress) {
 
   let finalBlob = await done;
   let finalFormat = isNativeMp4 ? 'mp4' : 'webm';
+  stopActiveVideo();
   if (songFallbackEl) {
     try { songFallbackEl.pause(); songFallbackEl.src = ''; } catch { /* ignore */ }
   }
   if (mixCtx) {
     try { await mixCtx.close(); } catch { /* ignore */ }
   }
+  cleanupBlobUrls();
 
   // If browser recorded WebM, try server-side FFmpeg conversion to MP4 (when available)
   if (!isNativeMp4) {

@@ -1,0 +1,9 @@
+{
+  "name": "Yılımız — bir hediye oyunu",
+  "short_name": "Yılımız",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14122a",
+  "theme_color": "#14122a"
+}

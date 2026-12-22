@@ -104,7 +104,12 @@ export class AdminPanel {
 
   async persist() {
     sortConfigChronologically(this.config);
-    await saveConfig(this.config);
+    try {
+      await saveConfig(this.config);
+    } catch (err) {
+      console.error('persist error:', err);
+      alert('Değişiklikler diske kaydedilemedi! Lütfen "baslat.bat" penceresinin açık olduğundan emin olun.\n\n' + err.message);
+    }
   }
 
   stopPreviewAnim() {
@@ -129,6 +134,18 @@ export class AdminPanel {
       backup: 'Yedekle & Sıfırla'
     };
     this.titleEl.textContent = titles[this.activeTab] || 'Yönetici Paneli';
+
+    // Always make storage mode crystal clear so edits are never accidentally made without server.py
+    const smInfo = getStorageModeInfo();
+    if (smInfo.mode !== 'file') {
+      const warn = document.createElement('div');
+      warn.className = 'adm-card';
+      warn.style.background = '#fff3cd';
+      warn.style.borderColor = '#e0a943';
+      warn.style.padding = '10px 14px';
+      warn.innerHTML = '<p class="adm-note" style="color:#6d4a08;font-weight:600;margin:0;">⚠ Dosya sunucusu (baslat.bat) çalışmıyor. Yaptığınız değişiklikler şu an sadece bu tarayıcıda saklanır, <code>project-data/</code> klasörüne yazılmaz! Canlıya yansıtmak için projeyi <strong>baslat.bat</strong> ile açın.</p>';
+      this.body.appendChild(warn);
+    }
 
     if (this.activeTab === 'characters') this.renderCharacters();
     else if (this.activeTab === 'months') this.renderMonths();
