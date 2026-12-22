@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Yılımız — bir hediye oyunu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Mali:wght@400;500;600;700&family=Patrick+Hand&family=Press+Start+2P&family=Tiny5&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root" data-ready="false">
+    <!-- Portrait frame wrapper (toggled by DIKEY button) -->
+    <div id="stage" class="stage">
+      <!-- Main pixel-art game canvas -->
+      <canvas id="game-canvas" aria-label="Yılımız oyunu"></canvas>
+
+      <!-- ======================== 1. OPENING GIFT SCREEN ======================== -->
+      <section id="screen-gift" class="screen screen-gift active">
+        <canvas id="gift-stars" class="stars-canvas"></canvas>
+        <div class="gift-wrap" id="gift-trigger" role="button" tabindex="0" aria-label="Hediyeyi aç">
+          <div class="gift-rays" id="gift-rays"></div>
+          <div class="gift-box" id="gift-box">
+            <canvas id="gift-canvas" width="240" height="220"></canvas>
+          </div>
+          <div class="gift-tag" id="gift-tag">
+            <span class="gift-tag-dot"></span>
+            <div class="gift-tag-to" id="gift-tag-to"></div>
+            <div class="gift-tag-from" id="gift-tag-from"></div>
+          </div>
+        </div>
+        <div class="gift-hint pixel-text" id="gift-hint"></div>
+      </section>
+
+      <!-- ======================== 2. TITLE OVERLAY ======================== -->
+      <section id="screen-title" class="screen screen-title">
+        <div class="title-scrim"></div>
+        <div class="title-content">
+          <h1 class="title-names pixel-title" id="title-names">
+            <span id="title-p1"></span>
+            <span class="title-heart">♥</span>
+            <span id="title-p2"></span>
+          </h1>
+          <p class="title-sub hand-text" id="title-sub"></p>
+          <button id="btn-start" class="px-btn px-btn-coral px-btn-lg">► BAŞLA</button>
+        </div>
+        <div class="title-footer pixel-text" id="title-footer"></div>
+      </section>
+
+      <!-- ======================== 3. GAME HUD ======================== -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-tl">
+          <div class="px-badge" id="hud-couple"></div>
+          <div class="hud-months-wrap">
+            <button id="btn-months" class="px-btn px-btn-cream px-btn-sm">
+              <span id="hud-months-label">AYLAR 0/12</span> <span id="hud-months-arrow">▾</span>
+            </button>
+            <div id="months-dropdown" class="months-dropdown hidden"></div>
+          </div>
+        </div>
+
+        <div class="hud-tr">
+          <button id="btn-orientation" class="px-btn px-btn-cream px-btn-sm" title="Dikey / Yatay mod">DİKEY</button>
+          <button id="btn-fullscreen" class="px-btn px-btn-cream px-btn-icon" title="Tam ekran" aria-label="Tam ekran">
+            <span class="ico-fs">⤢</span>
+          </button>
+          <div class="audio-wrap">
+            <button id="btn-audio" class="px-btn px-btn-cream px-btn-icon" title="Ses seviyesi" aria-label="Ses">
+              <span id="ico-audio">🔊</span>
+            </button>
+            <div id="audio-popover" class="audio-popover hidden">
+              <div class="audio-pop-row">
+                <span class="audio-pop-label pixel-text">SES</span>
+                <span class="audio-pop-val pixel-text" id="audio-vol-val">85%</span>
+              </div>
+              <input id="audio-vol-slider" class="audio-vol-slider" type="range" min="0" max="100" step="1" value="85" aria-label="Ses seviyesi" />
+              <button id="btn-audio-mute" class="px-btn px-btn-mint px-btn-sm audio-mute-btn">🔇 Sessize Al</button>
+            </div>
+          </div>
+          <button id="btn-admin" class="px-btn px-btn-cream px-btn-icon hidden" title="Yönetici Paneli" aria-label="Yönetici Paneli">
+            <span>⚙</span>
+          </button>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="hud-nav-pill" id="hud-prev-wrap">
+            <button id="btn-prev-month" class="px-btn px-btn-mint px-btn-icon-sm" title="Önceki ay">‹</button>
+            <span class="hud-nav-label pixel-text" id="hud-prev-label"></span>
+          </div>
+
+          <div class="hud-center-wrap">
+            <div id="hud-hint" class="hud-hint hand-text">yürümek için haritaya dokun</div>
+            <button id="btn-action" class="px-btn px-btn-coral px-btn-action hidden"></button>
+          </div>
+
+          <div class="hud-nav-pill" id="hud-next-wrap">
+            <button id="btn-next-month" class="px-btn px-btn-mint px-btn-icon-sm" title="Sonraki ay">›</button>
+            <span class="hud-nav-label pixel-text" id="hud-next-label">OCA</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== 4. CHAPTER BANNER ======================== -->
+      <div id="chapter-banner" class="chapter-banner hidden">
+        <div class="chapter-flash" id="chapter-flash"></div>
+        <div class="chapter-band">
+          <div class="chapter-tag pixel-text" id="chapter-tag">BÖLÜM 1</div>
+          <div class="chapter-name pixel-title" id="chapter-name">OCAK</div>
+          <div class="chapter-sub hand-text" id="chapter-sub">Yeni yılın ilk günleri</div>
+        </div>
+      </div>
+
+      <!-- ======================== 5. HANGING CALENDAR MODAL ======================== -->
+      <div id="modal-calendar" class="modal-backdrop hidden">
+        <div class="cal-card" id="cal-card">
+          <div class="cal-nails">
+            <span></span><span></span>
+          </div>
+          <button id="btn-cal-close" class="px-btn px-btn-cream px-btn-icon cal-close" aria-label="Kapat">✕</button>
+          <div class="cal-header">
+            <div class="cal-title-row">
+              <span class="cal-month pixel-title" id="cal-month">Ocak</span>
+              <span class="cal-year pixel-text" id="cal-year">2026</span>
+            </div>
+            <div class="cal-subtitle hand-text" id="cal-subtitle">Yeni yılın ilk günleri</div>
+          </div>
+
+          <div class="cal-weekdays pixel-text">
+            <div>PZT</div><div>SAL</div><div>ÇAR</div><div>PER</div><div>CUM</div><div>CMT</div><div>PAZ</div>
+          </div>
+          <div class="cal-grid-scroll" id="cal-grid-scroll">
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
+
+          <div class="cal-footer">
+            <div class="cal-progress hand-text" id="cal-progress">fotoğraflı bir güne dokun</div>
+            <div id="cal-stamp" class="cal-stamp hidden">TAMAMLANDI</div>
+            <button id="btn-cal-map" class="px-btn px-btn-coral px-btn-sm">HARİTAYA ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== 6. POLAROID PHOTO/VIDEO VIEWER ======================== -->
+      <div id="modal-polaroid" class="modal-backdrop hidden">
+        <div class="pol-topbar">
+          <button id="btn-pol-expand" class="px-btn px-btn-cream px-btn-icon" title="Büyüt">⤢</button>
+          <button id="btn-pol-close" class="px-btn px-btn-cream px-btn-icon" title="Kapat">✕</button>
+        </div>
+        <div class="pol-card" id="pol-card">
+          <div class="pol-tape"></div>
+          <div class="pol-media-wrap">
+            <div class="pol-media-inner" id="pol-media-inner">
+              <img id="pol-img" alt="Anı fotoğrafı" class="hidden" />
+              <video id="pol-video" playsinline loop class="hidden"></video>
+              <canvas id="pol-placeholder" width="600" height="600" class="hidden"></canvas>
+              <div id="pol-combined" class="pol-combined hidden"></div>
+              <div class="pol-video-placeholder hidden" id="pol-video-ph">
+                <div class="pol-video-ph-sun"></div>
+                <div class="pol-video-ph-text hand-text" id="pol-video-ph-text">Örnek video — buraya sizin videonuz gelecek</div>
+              </div>
+              <div class="pol-date-badge pixel-text" id="pol-date-badge">9 Ocak</div>
+              <div class="pol-video-controls hidden" id="pol-video-controls">
+                <button id="btn-vid-play" class="px-btn px-btn-cream px-btn-icon-sm">⏸</button>
+                <button id="btn-vid-mute" class="px-btn px-btn-cream px-btn-icon-sm">🔇</button>
+              </div>
+            </div>
+          </div>
+          <div class="pol-side">
+            <div class="pol-caption hand-text" id="pol-caption">Soğuk bir akşam, iki kahve ve sen</div>
+            <div class="pol-seq-nav hidden" id="pol-seq-nav">
+              <button id="btn-pol-prev" class="px-btn px-btn-mint px-btn-icon-sm" title="Önceki fotoğraf">‹</button>
+              <span class="pol-seq-counter pixel-text" id="pol-seq-counter">1 / 2</span>
+              <button id="btn-pol-next" class="px-btn px-btn-mint px-btn-icon-sm" title="Sonraki fotoğraf">›</button>
+            </div>
+            <div class="pol-full-date hand-text" id="pol-full-date">9 Ocak, Cuma</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flying polaroid animation clone container -->
+      <div id="fly-layer" class="fly-layer"></div>
+
+      <!-- ======================== 7. SURPRISE TRIVIA EVENT ======================== -->
+      <div id="modal-trivia" class="modal-backdrop hidden">
+        <div class="trivia-wrap">
+          <div class="trivia-intro pixel-text" id="trivia-intro">Dur! Yolda bir şey var...</div>
+          <div class="trivia-stage">
+            <div class="trivia-polaroid" id="trivia-polaroid">
+              <div class="trivia-photo-wrap">
+                <img id="trivia-img" alt="Sürpriz fotoğraf" class="hidden" />
+                <canvas id="trivia-canvas" width="320" height="320"></canvas>
+                <div class="trivia-film" id="trivia-film"></div>
+                <div class="trivia-badge pixel-text">Sürpriz</div>
+              </div>
+              <div class="trivia-pol-caption hand-text" id="trivia-pol-caption">fotoğraf beliriyor...</div>
+            </div>
+
+            <div class="trivia-card hidden" id="trivia-card">
+              <div class="trivia-card-kicker pixel-text">Şimdi bir soru</div>
+              <div class="trivia-question hand-text" id="trivia-question">O gün ne yaptık?</div>
+              <div class="trivia-feedback hand-text" id="trivia-feedback"></div>
+              <div class="trivia-options" id="trivia-options"></div>
+              <button id="btn-trivia-continue" class="px-btn px-btn-coral px-btn-sm hidden">YOLA DEVAM ►</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== 8. FINALE SEQUENCE ======================== -->
+      <section id="screen-finale" class="screen screen-finale hidden">
+        <canvas id="finale-stars" class="stars-canvas"></canvas>
+
+        <!-- Phase A: Full map tour -->
+        <div id="finale-tour" class="finale-phase hidden">
+          <div class="finale-tour-title hand-text" id="finale-tour-title">Bütün 2026 yılımız — tek haritada</div>
+        </div>
+
+        <!-- Phase B: Stats counters -->
+        <div id="finale-stats" class="finale-phase hidden">
+          <div class="stats-row">
+            <div class="stat-item" id="stat-days">
+              <div class="stat-num pixel-title" id="stat-days-num">0</div>
+              <div class="stat-label hand-text">gün</div>
+            </div>
+            <div class="stat-item" id="stat-mem">
+              <div class="stat-num pixel-title" id="stat-mem-num">0</div>
+              <div class="stat-label hand-text">anı</div>
+            </div>
+            <div class="stat-item" id="stat-months">
+              <div class="stat-num pixel-title" id="stat-months-num">0</div>
+              <div class="stat-label hand-text">ay</div>
+            </div>
+            <div class="stat-item" id="stat-story">
+              <div class="stat-num pixel-title" id="stat-story-num">1</div>
+              <div class="stat-label hand-text">hikâye — bizim</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase C: Heart Polaroid Collage -->
+        <div id="finale-heart" class="finale-phase hidden">
+          <div class="heart-collage" id="heart-collage"></div>
+          <div class="heart-center-text pixel-title" id="heart-center-text">
+            İşte bizim<br /><span id="heart-year">2026</span> yılımız <span class="heart-glyph">♥</span>
+          </div>
+        </div>
+
+        <!-- Phase D: Typewriter Letter -->
+        <div id="finale-letter" class="finale-phase hidden">
+          <div class="letter-paper">
+            <div class="letter-title pixel-text" id="letter-title">Sana bir mektup</div>
+            <div class="letter-body hand-text" id="letter-body"></div>
+            <div class="letter-sign hand-text" id="letter-sign"></div>
+          </div>
+        </div>
+
+        <!-- Phase E: Scrolling Credits -->
+        <div id="finale-credits" class="finale-phase hidden">
+          <div class="credits-track" id="credits-track"></div>
+        </div>
+
+        <!-- Phase F: Fireworks / To Be Continued 2027 -->
+        <div id="finale-end" class="finale-phase hidden">
+          <canvas id="fireworks-canvas" class="fireworks-canvas"></canvas>
+          <div class="end-content">
+            <div class="end-kicker pixel-text" id="end-kicker">DEVAMI GELECEK...</div>
+            <div class="end-year pixel-title" id="end-year">2027</div>
+            <div class="end-actions">
+              <button id="btn-save-video" class="px-btn px-btn-coral px-btn-lg">🎬 VİDEOMUZU KAYDET</button>
+              <button id="btn-replay" class="px-btn px-btn-mint px-btn-md">↻ YILI YENİDEN OYNA</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-finale-next" class="finale-next pixel-text">İLERİ ›</button>
+      </section>
+
+      <!-- Toast notifications -->
+      <div id="toast" class="toast hidden"></div>
+    </div>
+  </div>
+
+  <!-- ======================== 9. ADMIN PANEL MODAL ======================== -->
+  <div id="admin-overlay" class="admin-overlay hidden">
+    <div class="admin-shell">
+      <aside class="admin-sidebar">
+        <div class="admin-brand">
+          <div class="pixel-text admin-brand-title">⚙ YÖNETİCİ</div>
+          <div class="admin-brand-sub">Yılımız Editörü</div>
+        </div>
+        <nav class="admin-nav" id="admin-nav">
+          <button class="admin-nav-btn active" data-tab="characters">👫 Karakterler</button>
+          <button class="admin-nav-btn" data-tab="months">📅 Aylar &amp; Anılar</button>
+          <button class="admin-nav-btn" data-tab="music">🎵 Müzik &amp; Sesler</button>
+          <button class="admin-nav-btn" data-tab="bubbles">💬 Konuşma Balonları</button>
+          <button class="admin-nav-btn" data-tab="general">🎁 Hediye &amp; Başlık</button>
+          <button class="admin-nav-btn" data-tab="trivia">❓ Sürpriz Sorular</button>
+          <button class="admin-nav-btn" data-tab="finale">💌 Mektup &amp; Final</button>
+          <button class="admin-nav-btn" data-tab="backup">💾 Yedekle / Sıfırla</button>
+        </nav>
+        <div class="admin-side-footer">
+          <button id="btn-admin-save-close" class="px-btn px-btn-coral admin-btn-full">Kaydet ve Oyna</button>
+        </div>
+      </aside>
+      <main class="admin-main">
+        <header class="admin-header">
+          <h2 id="admin-tab-title">Karakterler</h2>
+          <button id="btn-admin-close" class="px-btn px-btn-cream px-btn-icon" aria-label="Kapat">✕</button>
+        </header>
+        <div class="admin-body" id="admin-body"></div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

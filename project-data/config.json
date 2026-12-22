@@ -1,0 +1,627 @@
+{
+  "version": 1,
+  "meta": {
+    "year": 2026,
+    "nextYear": 2027,
+    "giftTo": "Nudem'e",
+    "giftFrom": "Baran'dan <3",
+    "giftHint": "hediyeye dokun",
+    "titleSub": "bizim 2026 yılımızın oyunu",
+    "startSpeech": "Yılımızı birlikte hatırlayalım mı?",
+    "endSpeech": "Bütün yıl buydu...\nyoksa değil mi?",
+    "finalGiftSpeech": "Bir hediye daha\nkaldı...",
+    "tourTitle": "Bütün 2026 yılımız — tek haritada",
+    "heartTitle": "İşte bizim",
+    "heartSuffix": "yılımız",
+    "letterTitle": "♥",
+    "letterBody": "1 yılımız daha iyisiyle kötüsüyle geçti sevgilim. Arkamıza bakınca yaşadığımız tüm günlerin oluşturduğu güzel bir yuvanın temellerini birlikte inşa ediyoruz. Senle yeni anılar biriktirmek yeni yılları devirmek ve en önemlisi birlikte büyümek çok güzel ve eğlenceli.İlerisi çok aydınlık ve düşüncesi bile kafayı yedirtmeye yetiyor. Seni çok seviyorum kadın iyi ki hayatımdasın 🤍",
+    "letterSign": "—Barnabus",
+    "creditsMusic": "\"kahkahalarımız\"",
+    "creditsFx": "sarılmalarımız",
+    "creditsThanks": "her gün için",
+    "endKicker": "DEVAMI GELECEK...",
+    "musicEnabled": true,
+    "disableDefaultBgm": true,
+    "musicUrlId": null,
+    "exportMusicId": "export-music-mxz1jvc5-lio5o",
+    "exportMusicName": "Kıraç - Endamın Yeter (Offic",
+    "multiMemoryMode": "sequential"
+  },
+  "characters": [
+    {
+      "id": "p1",
+      "name": "Baran",
+      "skin": "#6d4f4f",
+      "hair": "#000000",
+      "hairStyle": "short",
+      "top": "#3e7f7c",
+      "topShade": "#2a5a59",
+      "pants": "#444b6e",
+      "shoes": "#16121c",
+      "blush": "#ef9aa6",
+      "accessory": "none",
+      "accessoryColor": "#ff1500",
+      "customSpriteId": null
+    },
+    {
+      "id": "p2",
+      "name": "Nudem",
+      "skin": "#f7d5be",
+      "hair": "#000000",
+      "hairStyle": "ponytail",
+      "top": "#ea7aa2",
+      "topShade": "#bd4f79",
+      "pants": "#4e5b88",
+      "shoes": "#30263a",
+      "blush": "#f59aa8",
+      "accessory": "crown",
+      "accessoryColor": "#f0da8a",
+      "customSpriteId": null
+    }
+  ],
+  "months": [
+    {
+      "index": 0,
+      "subtitle": "Yeni yılın ilk günleri",
+      "season": "winter",
+      "memories": [
+        {
+          "id": "m-0-mxw6ke1x-4ecp4",
+          "day": 1,
+          "type": "photo",
+          "caption": "geçen senenin kokaini",
+          "mediaId": "media-mxw6khlm-wvsnv",
+          "scene": "winter"
+        },
+        {
+          "id": "m-0-mxw5lve3-k827u",
+          "day": 5,
+          "type": "photo",
+          "caption": "yılın ilk yemeğiii♥",
+          "mediaId": "media-mxw5m30e-30ed2",
+          "scene": "winter"
+        },
+        {
+          "id": "m-0-mxw675z2-vjjjq",
+          "day": 10,
+          "type": "photo",
+          "caption": "arkadaşlarınla güzel bir güncük…",
+          "mediaId": "media-mxw67nl2-qmogm",
+          "scene": "winter"
+        },
+        {
+          "id": "m-0-mxw67reg-0mgpd",
+          "day": 13,
+          "type": "photo",
+          "caption": "uyurken dövmecim olmuştun♥",
+          "mediaId": "media-mxw68bgt-qyc3k",
+          "scene": "winter"
+        },
+        {
+          "id": "m-0-mxw6anvb-t6a1j",
+          "day": 14,
+          "type": "photo",
+          "caption": " senenin ilk okeyi popolu bebekle",
+          "mediaId": "media-mxw6as2y-qjq1z",
+          "scene": "winter"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 1,
+      "subtitle": "Sevgililer ayı",
+      "season": "winter",
+      "memories": [
+        {
+          "id": "m-1-mxw6gmrv-15yi0",
+          "day": 2,
+          "type": "photo",
+          "caption": "YANLIŞLIKLA kaşını sigarayla yakıp tedavi etmiştim",
+          "mediaId": "media-mxw6h1w1-ipncr",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw6rh5p-x3eg4",
+          "day": 3,
+          "type": "video",
+          "caption": " en sevdiğimiz aktiviteler bir arada ",
+          "mediaId": "media-mxw6rq7j-sgddg",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw6taxc-6o3vc",
+          "day": 4,
+          "type": "photo",
+          "caption": "gülmediğimi iddia ettiğin için 32 dişimi göstermiştim ♥",
+          "mediaId": "media-mxw6tgcz-7q5bg",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw6uqq3-3piuo",
+          "day": 5,
+          "type": "photo",
+          "caption": "5 şubat senin için dünyanın sonu",
+          "mediaId": "media-mxw6vtt1-n6clk",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw70ygv-r5uuk",
+          "day": 14,
+          "type": "photo",
+          "caption": "ayrı şehirde olduğumuz bir valentines day daha",
+          "mediaId": "media-mxw7155r-4cay6",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw74gex-wa3fg",
+          "day": 21,
+          "type": "photo",
+          "caption": "eski ortak hesabımızı bulmuştun",
+          "mediaId": "media-mxw7503b-ofor9",
+          "scene": "winter"
+        },
+        {
+          "id": "m-1-mxw7c8o5-e4mcu",
+          "day": 24,
+          "type": "photo",
+          "caption": "siirt’ten geldiğim için heyecandan fark etmeyip farklı küpeleri takmıştın",
+          "mediaId": "media-mxw7cu6a-io91a",
+          "scene": "winter"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 2,
+      "subtitle": "Bahar geliyor",
+      "season": "spring",
+      "memories": [
+        {
+          "id": "m-2-mxw7o9av-4yd1z",
+          "day": 3,
+          "type": "video",
+          "caption": "couple date(şüpheli) sonrası salıncakta dünyanın en güzel kızını sallamıştım eşref rüya kombosuyla",
+          "mediaId": "media-mxw7oge3-twmfg",
+          "scene": "spring"
+        },
+        {
+          "id": "m-2-1",
+          "day": 9,
+          "type": "photo",
+          "caption": "sen ve annenin kadınlar günü çiçekleri tabi öncesinde aramız çok iyi olduğu için selimpaşada vermiştim",
+          "mediaId": "media-mxw7ss6k-tzuxl",
+          "scene": "spring"
+        },
+        {
+          "id": "m-2-mxw82vtp-cn7f1",
+          "day": 18,
+          "type": "photo",
+          "caption": "çanakkale zaferini kutlayacaktık ama sen uyuyakalmıştın yanımda uykucu şirin♥",
+          "mediaId": "media-mxw83074-58hkr",
+          "scene": "spring"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 3,
+      "subtitle": "Çiçekler ve biz",
+      "season": "spring",
+      "memories": [
+        {
+          "id": "m-3-1",
+          "day": 5,
+          "type": "photo",
+          "caption": "yapmayı en çok sevdiğimiz şey ve sanki biraz açsın",
+          "mediaId": "media-mxw84cn0-egcdh",
+          "scene": "spring"
+        },
+        {
+          "id": "m-3-2",
+          "day": 8,
+          "type": "photo",
+          "caption": "yeni menemencimizi bulmuştuk tabi bugün önemli bir gün ve benle konuşmuyorsun",
+          "mediaId": "media-mxw8eu43-v2v9p",
+          "scene": "spring"
+        },
+        {
+          "id": "m-3-3",
+          "day": 10,
+          "type": "photo",
+          "caption": " yerebatan sarnıcını gezmiştik ve 1.30 saat fotoğraf çektiğim için aşırı mutluydum",
+          "mediaId": "media-mxw8fb21-xjknn",
+          "scene": "spring"
+        },
+        {
+          "id": "m-3-mxw8jj6p-5vkx9",
+          "day": 14,
+          "type": "photo",
+          "caption": "havalar ısınmaya başlayınca bizim mekana giriş yaptık ve ufak detayla fotomuzu güzelleştirdim",
+          "mediaId": "media-mxw8jooi-yhd34",
+          "scene": "spring"
+        },
+        {
+          "id": "m-3-mxw8m9if-qm975",
+          "day": 15,
+          "type": "photo",
+          "caption": " en sevdiğimiz aktivitemiz nasıl da acıkmışsın♥",
+          "mediaId": "media-mxw8mfuf-xf2cl",
+          "scene": "spring"
+        },
+        {
+          "id": "m-3-mxw9fzpg-5uddf",
+          "day": 27,
+          "type": "photo",
+          "caption": "sevdiğin ve sevmediğin arkadaşımla efsane(şüpheli) bir gün",
+          "mediaId": "media-mxw9gwag-r0pjg",
+          "scene": "spring"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 4,
+      "subtitle": "Lanet ay",
+      "season": "spring",
+      "memories": [
+        {
+          "id": "m-4-1",
+          "day": 5,
+          "type": "video",
+          "caption": "en güzel ve eğlenceli doğum günümdü hızlı tren favorimdi ama en tehlikelisi allahın çekiciydi",
+          "mediaId": "media-mxw9ibdx-6yd6v",
+          "scene": "spring"
+        },
+        {
+          "id": "m-4-2",
+          "day": 12,
+          "type": "photo",
+          "caption": "13 mayıs hâla saklıyorum",
+          "mediaId": "media-mxw9jew5-7fqu1",
+          "scene": "spring"
+        },
+        {
+          "id": "m-4-3",
+          "day": 15,
+          "type": "photo",
+          "caption": "seni stada şampiyonluğa götürmüştüm sen beni bırakıp ailenle gitmiştin 😡",
+          "mediaId": "media-mxw9jj1m-kzry3",
+          "scene": "spring"
+        },
+        {
+          "id": "m-4-mxw9k6eh-vkaqh",
+          "day": 19,
+          "type": "photo",
+          "caption": "19 mayıs gençlik bayramımızı en güzel şekilde kutluyoruz…kazıkların hiç bitmez umarım",
+          "mediaId": "media-mxw9ka2s-bbp5l",
+          "scene": "spring"
+        },
+        {
+          "id": "m-4-mxw9o85g-ue02b",
+          "day": 27,
+          "type": "video",
+          "caption": "üninde zeynep ablamızı beklerken hiç bişey yapmama rağmen kızıyorsun 😔",
+          "mediaId": "media-mxw9okay-m387n",
+          "scene": "spring"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 5,
+      "subtitle": "Yazın ilk günleri",
+      "season": "summer",
+      "memories": [
+        {
+          "id": "m-5-1",
+          "day": 7,
+          "type": "photo",
+          "caption": "ailemize eflin bebek katıldı 😍",
+          "mediaId": "media-mxwcpu8s-f5w0d",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-2",
+          "day": 9,
+          "type": "photo",
+          "caption": "iskender kilidimizin açıldığı gün",
+          "mediaId": "media-mxwcqjds-mgytn",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-mxwcr3fv-q40x6",
+          "day": 12,
+          "type": "photo",
+          "caption": "iki manzara eşliğinde güzel kahvaltı sonrası kız kulesini gezmiştik ve yarısında küsmüştün bana hiç konuşmamıştın ♥",
+          "mediaId": "media-mxwcrgow-vcxct",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-mxwd762l-svokj",
+          "day": 12,
+          "type": "photo",
+          "caption": "iki manzara eşliğinde güzel kahvaltı sonrası kız kulesini gezmiştik ve yarısında küsmüştün bana hiç ",
+          "mediaId": "media-mxwd7ihd-30zzg",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-mxwcu5sk-uvf4b",
+          "day": 14,
+          "type": "photo",
+          "caption": " dünyanın en sıcak samimi ve güzel ortamında adalar turundan sonra yemek",
+          "mediaId": "media-mxwd0gr9-7yhnp",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-mxwd0jo9-tcye2",
+          "day": 14,
+          "type": "photo",
+          "caption": " dünyanın en sıcak samimi ve güzel ortamında adalar turundan sonra yemek",
+          "mediaId": "media-mxwd0qce-6ior9",
+          "scene": "summer"
+        },
+        {
+          "id": "m-5-mxwcvd2l-8evjy",
+          "day": 19,
+          "type": "video",
+          "caption": "ayrılık editi yapmıştın bize deli sevgilim",
+          "mediaId": "media-mxwcvz0p-ywyvt",
+          "scene": "summer"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 6,
+      "subtitle": "Deniz kokusu",
+      "season": "summer",
+      "memories": [
+        {
+          "id": "m-6-mxxj9lkg-9647e",
+          "day": 17,
+          "type": "video",
+          "caption": " burda da çok korktuğun esenlerden seni yolcu etmiştim beni sevmediğin için beni istanbulda tek bırakıp ablanın nişanına gitmiştin",
+          "mediaId": "media-mxxj9s3z-kypx7",
+          "scene": "summer"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 7,
+      "subtitle": "Tatil zamanı",
+      "season": "summer",
+      "memories": [
+        {
+          "id": "m-7-1",
+          "day": 20,
+          "type": "photo",
+          "caption": "tarihi buluş cheetoslu mısırla sinema dateimiz",
+          "mediaId": "media-mxwd4la0-8e0cg",
+          "scene": "summer"
+        },
+        {
+          "id": "m-7-3",
+          "day": 22,
+          "type": "photo",
+          "caption": " balat turundan kalan güzel bir fotoğraf",
+          "mediaId": "media-mxwd502l-b0w0j",
+          "scene": "summer"
+        },
+        {
+          "id": "m-7-mxwd5fgs-4vmk0",
+          "day": 27,
+          "type": "photo",
+          "caption": "awm turunun olmazsa olmazlarından flying tiger turlarımızdan biri",
+          "mediaId": "media-mxwd5kaz-1v4ht",
+          "scene": "summer"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 8,
+      "subtitle": "En Önemli Ay",
+      "season": "autumn",
+      "memories": [
+        {
+          "id": "m-8-1",
+          "day": 28,
+          "type": "video",
+          "caption": "⭐️⭐️ DÜNYANIN EN ÖNEMLİ GÜNÜ o yüzden bu ay için sadece bu güne anı koydum iyisiyle kötüsüyle en kötü doğum günün böyle olacak çok daha iyisi için yeni yılları beklemen gerekiyor sevgilim 🤍⭐️⭐️",
+          "mediaId": "media-mxwda2r7-9p6fe",
+          "scene": "autumn"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 9,
+      "subtitle": "Sonbahar renkleri",
+      "season": "autumn",
+      "memories": [
+        {
+          "id": "m-9-3",
+          "day": 19,
+          "type": "video",
+          "caption": "bu dünyada en çok sevdiğim şey sana bulaşmak ve seni sinirlendirmek kötü haber bu sürekli böyle olacak",
+          "mediaId": "media-mxxj95a2-rq6of",
+          "scene": "autumn"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 10,
+      "subtitle": "Yağmurlu günler",
+      "season": "rain",
+      "memories": [
+        {
+          "id": "m-10-1",
+          "day": 3,
+          "type": "photo",
+          "caption": "bir türlü bırakamadığımız awm dateleri ve ailene alışveriş yaptığımız herhangi bir gün",
+          "mediaId": "media-mxwdbss7-4te79",
+          "scene": "autumn"
+        },
+        {
+          "id": "m-10-mxwdh6i9-gqnfl",
+          "day": 8,
+          "type": "photo",
+          "caption": " tüm temizlik işlerini bana kitlendikten sonra huzurla film keyfi yaptığımız gün kessinlikle ai değil",
+          "mediaId": "media-mxwdhayi-dwwvv",
+          "scene": "autumn"
+        },
+        {
+          "id": "m-10-mxxj6118-wsdr3",
+          "day": 27,
+          "type": "photo",
+          "caption": "bursumuzu almak için evrakları götürmüştür bana araba almak için para biriktirdiğini biliyorum 🥳",
+          "mediaId": "media-mxxj67od-hhwls",
+          "scene": "autumn"
+        }
+      ],
+      "dayModes": {}
+    },
+    {
+      "index": 11,
+      "subtitle": "Yılın son ayı",
+      "season": "winter",
+      "memories": [
+        {
+          "id": "m-11-3",
+          "day": 1,
+          "type": "photo",
+          "caption": "uyuman gereken ama kahkaha dolu bir geceydi",
+          "mediaId": "media-mxxj6sq4-lncjr",
+          "scene": "winter"
+        },
+        {
+          "id": "m-11-mxxj74vt-2aano",
+          "day": 6,
+          "type": "video",
+          "caption": "bu mutluluğun için elimde olsa her gün kar yağdırırdım",
+          "mediaId": "media-mxxj7dh6-q9jth",
+          "scene": "winter"
+        },
+        {
+          "id": "m-11-mxxj7qwf-li6jw",
+          "day": 12,
+          "type": "photo",
+          "caption": " abicimm seneye çok daha güzel anılarınızı bekliyorum abicimmm",
+          "mediaId": "media-mxxj7xut-jpqn6",
+          "scene": "winter"
+        },
+        {
+          "id": "m-11-mxxj8d3m-qxuvg",
+          "day": 18,
+          "type": "photo",
+          "caption": "ilk bebeklik fotoğrafım",
+          "mediaId": "media-mxxj8ihu-3c1xa",
+          "scene": "winter"
+        }
+      ],
+      "dayModes": {}
+    }
+  ],
+  "trivia": [
+    {
+      "id": "tr-mxwe0uv5-10t0h",
+      "afterMonth": 6,
+      "intro": "Dur! Bakalım hafıza testi?...",
+      "photoCaption": "Bu günü hatırlıyor musun?",
+      "question": "6 temmuzda seko neden ambulansı aradı?",
+      "options": [
+        "seninle barıştırmak için",
+        "kolum koptu",
+        "boynum tutuldu(çok ciddi durum gülme)"
+      ],
+      "correctIndex": 2,
+      "rightMsg": "Seko Öldün Sen Benim Bundan Haberim yoktu😊",
+      "wrongMsg": "Emin misin? Bir daha düşün 😉",
+      "mediaId": "trivia-mxwe5qfm-ilw9w",
+      "scene": "spring"
+    },
+    {
+      "id": "tr-2",
+      "afterMonth": 8,
+      "intro": "Dur! Bir saniye önce cavap...",
+      "photoCaption": "İstediğim Cevap gelene kadar ilerletmem oyunu?",
+      "question": "Seni en çok ne güldürür?",
+      "options": [
+        "Baran'ın şakaları",
+        "Komik videolar",
+        "Seko'nun oyuna eklediği sürprizler"
+      ],
+      "correctIndex": 1,
+      "rightMsg": "Biliyordum! 😎",
+      "wrongMsg": "Emin misin? Bir daha düşün 😉",
+      "mediaId": "trivia-mxxjxlb0-2m607",
+      "scene": "autumn"
+    }
+  ],
+  "speechBubbles": [
+    {
+      "id": "sb-mxw95v7w-eumew",
+      "enabled": true,
+      "trigger": "between",
+      "monthIndex": 1,
+      "speaker": "p2",
+      "text": "AAA çokkk güzel olmuş lan kim yaptı"
+    },
+    {
+      "id": "sb-mxw96szp-t2w10",
+      "enabled": true,
+      "trigger": "arrive",
+      "monthIndex": 2,
+      "speaker": "p1",
+      "text": "Kim yapacak tabi ki seko yaptı "
+    },
+    {
+      "id": "sb-2",
+      "enabled": true,
+      "trigger": "between",
+      "monthIndex": 4,
+      "speaker": "p1",
+      "text": "Deniz kokusu gelmeye başladı!"
+    },
+    {
+      "id": "sb-mxxjiqp5-fkb7k",
+      "enabled": true,
+      "trigger": "arrive",
+      "monthIndex": 5,
+      "speaker": "p2",
+      "text": "Pardon Deniz Kimmm??"
+    }
+  ],
+  "audioTracks": [
+    {
+      "id": "trk-mxwb9oxw-f2023",
+      "enabled": true,
+      "name": "Özel Şarkımız",
+      "startMonth": 0,
+      "endMonth": 3,
+      "mediaId": "trk-audio-mxxkhcrp-q5ywa",
+      "fileName": "manifest - Daha İyi  Officia"
+    },
+    {
+      "id": "trk-mxz1czkt-bp43s",
+      "enabled": true,
+      "name": "Özel Şarkımız2",
+      "startMonth": 3,
+      "endMonth": 7,
+      "mediaId": "trk-audio-mxz1d9hl-67ptu",
+      "fileName": "manifest - Amatör  Official "
+    },
+    {
+      "id": "trk-mxz1dlyb-eyxzs",
+      "enabled": true,
+      "name": "Özel Şarkımız3",
+      "startMonth": 7,
+      "endMonth": 11,
+      "mediaId": "trk-audio-mxz1du4v-qsrg4",
+      "fileName": "manifest - Toz Pembe  Offici"
+    }
+  ]
+}
