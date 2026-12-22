@@ -7,242 +7,404 @@
   "media-mxw6khlm-wvsnv": {
     "fileName": "media-mxw6khlm-wvsnv.jpg",
     "type": "image/jpeg",
-    "size": 139886
+    "size": 139886,
+    "width": 1152,
+    "height": 2048,
+    "thumb": "project-data/thumbs/media-mxw6khlm-wvsnv.jpg"
   },
   "media-mxw5m30e-30ed2": {
     "fileName": "media-mxw5m30e-30ed2.jpg",
     "type": "image/jpeg",
-    "size": 837962
+    "size": 837962,
+    "width": 2316,
+    "height": 3088,
+    "thumb": "project-data/thumbs/media-mxw5m30e-30ed2.jpg"
   },
   "media-mxw67nl2-qmogm": {
     "fileName": "media-mxw67nl2-qmogm.jpg",
     "type": "image/jpeg",
-    "size": 213363
+    "size": 213363,
+    "width": 1200,
+    "height": 1599,
+    "thumb": "project-data/thumbs/media-mxw67nl2-qmogm.jpg"
   },
   "media-mxw68bgt-qyc3k": {
     "fileName": "media-mxw68bgt-qyc3k.jpg",
     "type": "image/jpeg",
-    "size": 97084
+    "size": 97084,
+    "width": 900,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw68bgt-qyc3k.jpg"
   },
   "media-mxw6as2y-qjq1z": {
     "fileName": "media-mxw6as2y-qjq1z.jpg",
     "type": "image/jpeg",
-    "size": 1146035
+    "size": 1146035,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw6as2y-qjq1z.jpg"
   },
   "media-mxw6h1w1-ipncr": {
     "fileName": "media-mxw6h1w1-ipncr.jpg",
     "type": "image/jpeg",
-    "size": 1241998
+    "size": 1241998,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw6h1w1-ipncr.jpg"
   },
   "media-mxw6rq7j-sgddg": {
     "fileName": "media-mxw6rq7j-sgddg.mp4",
     "type": "video/mp4",
-    "size": 3685229
+    "size": 3685229,
+    "hasAudio": false,
+    "width": 720,
+    "height": 1280,
+    "duration": 16.33,
+    "thumb": "project-data/thumbs/media-mxw6rq7j-sgddg.jpg"
   },
   "media-mxw6tgcz-7q5bg": {
     "fileName": "media-mxw6tgcz-7q5bg.jpg",
     "type": "image/jpeg",
-    "size": 1831779
+    "size": 1831779,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw6tgcz-7q5bg.jpg"
   },
   "media-mxw6vtt1-n6clk": {
     "fileName": "media-mxw6vtt1-n6clk.jpg",
     "type": "image/jpeg",
-    "size": 220115
+    "size": 220115,
+    "width": 1284,
+    "height": 2778,
+    "thumb": "project-data/thumbs/media-mxw6vtt1-n6clk.jpg"
   },
   "media-mxw7155r-4cay6": {
     "fileName": "media-mxw7155r-4cay6.jpg",
     "type": "image/jpeg",
-    "size": 216541
+    "size": 216541,
+    "width": 900,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw7155r-4cay6.jpg"
   },
   "media-mxw7503b-ofor9": {
     "fileName": "media-mxw7503b-ofor9.jpg",
     "type": "image/jpeg",
-    "size": 119789
+    "size": 119789,
+    "width": 739,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw7503b-ofor9.jpg"
   },
   "media-mxw7cu6a-io91a": {
     "fileName": "media-mxw7cu6a-io91a.jpg",
     "type": "image/jpeg",
-    "size": 1090479
+    "size": 1090479,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw7cu6a-io91a.jpg"
   },
   "media-mxw7oge3-twmfg": {
     "fileName": "media-mxw7oge3-twmfg.mp4",
     "type": "video/mp4",
-    "size": 2751424
+    "size": 2751424,
+    "hasAudio": true,
+    "width": 720,
+    "height": 1280,
+    "duration": 11.83,
+    "thumb": "project-data/thumbs/media-mxw7oge3-twmfg.jpg"
   },
   "media-mxw7ss6k-tzuxl": {
     "fileName": "media-mxw7ss6k-tzuxl.jpg",
     "type": "image/jpeg",
-    "size": 156959
+    "size": 156959,
+    "width": 900,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw7ss6k-tzuxl.jpg"
   },
   "media-mxw83074-58hkr": {
     "fileName": "media-mxw83074-58hkr.jpg",
     "type": "image/jpeg",
-    "size": 1111037
+    "size": 1111037,
+    "width": 2316,
+    "height": 3088,
+    "thumb": "project-data/thumbs/media-mxw83074-58hkr.jpg"
   },
   "media-mxw84cn0-egcdh": {
     "fileName": "media-mxw84cn0-egcdh.jpg",
     "type": "image/jpeg",
-    "size": 109882
+    "size": 109882,
+    "width": 740,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw84cn0-egcdh.jpg"
   },
   "media-mxw8eu43-v2v9p": {
     "fileName": "media-mxw8eu43-v2v9p.jpg",
     "type": "image/jpeg",
-    "size": 271955
+    "size": 271955,
+    "width": 1284,
+    "height": 2778,
+    "thumb": "project-data/thumbs/media-mxw8eu43-v2v9p.jpg"
   },
   "media-mxw8fb21-xjknn": {
     "fileName": "media-mxw8fb21-xjknn.jpg",
     "type": "image/jpeg",
-    "size": 789775
+    "size": 789775,
+    "width": 2316,
+    "height": 3088,
+    "thumb": "project-data/thumbs/media-mxw8fb21-xjknn.jpg"
   },
   "media-mxw8jooi-yhd34": {
     "fileName": "media-mxw8jooi-yhd34.jpg",
     "type": "image/jpeg",
-    "size": 2060939
+    "size": 2060939,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw8jooi-yhd34.jpg"
   },
   "media-mxw8mfuf-xf2cl": {
     "fileName": "media-mxw8mfuf-xf2cl.jpg",
     "type": "image/jpeg",
-    "size": 331981
+    "size": 331981,
+    "width": 1284,
+    "height": 2778,
+    "thumb": "project-data/thumbs/media-mxw8mfuf-xf2cl.jpg"
   },
   "media-mxw9gwag-r0pjg": {
     "fileName": "media-mxw9gwag-r0pjg.jpg",
     "type": "image/jpeg",
-    "size": 905231
+    "size": 905231,
+    "width": 2316,
+    "height": 3088,
+    "thumb": "project-data/thumbs/media-mxw9gwag-r0pjg.jpg"
   },
   "media-mxw9ibdx-6yd6v": {
     "fileName": "media-mxw9ibdx-6yd6v.mp4",
     "type": "video/mp4",
-    "size": 2012599
+    "size": 2012599,
+    "hasAudio": true,
+    "width": 576,
+    "height": 1024,
+    "duration": 9.63,
+    "thumb": "project-data/thumbs/media-mxw9ibdx-6yd6v.jpg"
   },
   "media-mxw9jew5-7fqu1": {
     "fileName": "media-mxw9jew5-7fqu1.jpg",
     "type": "image/jpeg",
-    "size": 548769
+    "size": 548769,
+    "width": 2160,
+    "height": 3840,
+    "thumb": "project-data/thumbs/media-mxw9jew5-7fqu1.jpg"
   },
   "media-mxw9jj1m-kzry3": {
     "fileName": "media-mxw9jj1m-kzry3.jpg",
     "type": "image/jpeg",
-    "size": 1611903
+    "size": 1611903,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxw9jj1m-kzry3.jpg"
   },
   "media-mxw9ka2s-bbp5l": {
     "fileName": "media-mxw9ka2s-bbp5l.jpg",
     "type": "image/jpeg",
-    "size": 169237
+    "size": 169237,
+    "width": 900,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxw9ka2s-bbp5l.jpg"
   },
   "media-mxw9okay-m387n": {
     "fileName": "media-mxw9okay-m387n.mp4",
     "type": "video/mp4",
-    "size": 4973564
+    "size": 4973564,
+    "hasAudio": true,
+    "width": 720,
+    "height": 1280,
+    "duration": 12.97,
+    "thumb": "project-data/thumbs/media-mxw9okay-m387n.jpg"
   },
   "media-mxwcpu8s-f5w0d": {
     "fileName": "media-mxwcpu8s-f5w0d.jpg",
     "type": "image/jpeg",
-    "size": 244589
+    "size": 244589,
+    "width": 1200,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxwcpu8s-f5w0d.jpg"
   },
   "media-mxwcqjds-mgytn": {
     "fileName": "media-mxwcqjds-mgytn.jpg",
     "type": "image/jpeg",
-    "size": 377799
+    "size": 377799,
+    "width": 1284,
+    "height": 2778,
+    "thumb": "project-data/thumbs/media-mxwcqjds-mgytn.jpg"
   },
   "media-mxwcrgow-vcxct": {
     "fileName": "media-mxwcrgow-vcxct.jpg",
     "type": "image/jpeg",
-    "size": 1556938
+    "size": 1556938,
+    "width": 4032,
+    "height": 3024,
+    "thumb": "project-data/thumbs/media-mxwcrgow-vcxct.jpg"
   },
   "media-mxwd7ihd-30zzg": {
     "fileName": "media-mxwd7ihd-30zzg.jpg",
     "type": "image/jpeg",
-    "size": 1172565
+    "size": 1172565,
+    "width": 4032,
+    "height": 3024,
+    "thumb": "project-data/thumbs/media-mxwd7ihd-30zzg.jpg"
   },
   "media-mxwd0gr9-7yhnp": {
     "fileName": "media-mxwd0gr9-7yhnp.jpg",
     "type": "image/jpeg",
-    "size": 320528
+    "size": 320528,
+    "width": 1600,
+    "height": 1200,
+    "thumb": "project-data/thumbs/media-mxwd0gr9-7yhnp.jpg"
   },
   "media-mxwd0qce-6ior9": {
     "fileName": "media-mxwd0qce-6ior9.jpg",
     "type": "image/jpeg",
-    "size": 674261
+    "size": 674261,
+    "width": 2688,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxwd0qce-6ior9.jpg"
   },
   "media-mxwcvz0p-ywyvt": {
     "fileName": "media-mxwcvz0p-ywyvt.mp4",
     "type": "video/mp4",
-    "size": 3628102
+    "size": 3628102,
+    "hasAudio": true,
+    "width": 480,
+    "height": 480,
+    "duration": 18.08,
+    "thumb": "project-data/thumbs/media-mxwcvz0p-ywyvt.jpg"
   },
   "media-mxxj9s3z-kypx7": {
     "fileName": "media-mxxj9s3z-kypx7.mp4",
     "type": "video/mp4",
-    "size": 2191778
+    "size": 2191778,
+    "hasAudio": true,
+    "width": 576,
+    "height": 1024,
+    "duration": 10.43,
+    "thumb": "project-data/thumbs/media-mxxj9s3z-kypx7.jpg"
   },
   "media-mxwd4la0-8e0cg": {
     "fileName": "media-mxwd4la0-8e0cg.jpg",
     "type": "image/jpeg",
-    "size": 850111
+    "size": 850111,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxwd4la0-8e0cg.jpg"
   },
   "media-mxwd502l-b0w0j": {
     "fileName": "media-mxwd502l-b0w0j.jpg",
     "type": "image/jpeg",
-    "size": 205138
+    "size": 205138,
+    "width": 1066,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxwd502l-b0w0j.jpg"
   },
   "media-mxwd5kaz-1v4ht": {
     "fileName": "media-mxwd5kaz-1v4ht.jpg",
     "type": "image/jpeg",
-    "size": 724399
+    "size": 724399,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxwd5kaz-1v4ht.jpg"
   },
   "media-mxwda2r7-9p6fe": {
     "fileName": "media-mxwda2r7-9p6fe.mp4",
     "type": "video/mp4",
-    "size": 4891733
+    "size": 4891733,
+    "hasAudio": true,
+    "width": 592,
+    "height": 1280,
+    "duration": 20.79,
+    "thumb": "project-data/thumbs/media-mxwda2r7-9p6fe.jpg"
   },
   "media-mxxj95a2-rq6of": {
     "fileName": "media-mxxj95a2-rq6of.mp4",
     "type": "video/mp4",
-    "size": 4145179
+    "size": 4145179,
+    "hasAudio": true,
+    "width": 720,
+    "height": 1280,
+    "duration": 16.13,
+    "thumb": "project-data/thumbs/media-mxxj95a2-rq6of.jpg"
   },
   "media-mxwdbss7-4te79": {
     "fileName": "media-mxwdbss7-4te79.jpg",
     "type": "image/jpeg",
-    "size": 1198057
+    "size": 1198057,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxwdbss7-4te79.jpg"
   },
   "media-mxwdhayi-dwwvv": {
     "fileName": "media-mxwdhayi-dwwvv.jpg",
     "type": "image/jpeg",
-    "size": 162805
+    "size": 162805,
+    "width": 1402,
+    "height": 1122,
+    "thumb": "project-data/thumbs/media-mxwdhayi-dwwvv.jpg"
   },
   "media-mxxj67od-hhwls": {
     "fileName": "media-mxxj67od-hhwls.jpg",
     "type": "image/jpeg",
-    "size": 871357
+    "size": 871357,
+    "width": 3024,
+    "height": 4032,
+    "thumb": "project-data/thumbs/media-mxxj67od-hhwls.jpg"
   },
   "media-mxxj6sq4-lncjr": {
     "fileName": "media-mxxj6sq4-lncjr.jpg",
     "type": "image/jpeg",
-    "size": 200752
+    "size": 200752,
+    "width": 900,
+    "height": 1600,
+    "thumb": "project-data/thumbs/media-mxxj6sq4-lncjr.jpg"
   },
   "media-mxxj7dh6-q9jth": {
     "fileName": "media-mxxj7dh6-q9jth.mp4",
     "type": "video/mp4",
-    "size": 1070301
+    "size": 1070301,
+    "hasAudio": true,
+    "width": 576,
+    "height": 1024,
+    "duration": 5.24,
+    "thumb": "project-data/thumbs/media-mxxj7dh6-q9jth.jpg"
   },
   "media-mxxj7xut-jpqn6": {
     "fileName": "media-mxxj7xut-jpqn6.jpg",
     "type": "image/jpeg",
-    "size": 1316077
+    "size": 1316077,
+    "width": 4032,
+    "height": 3024,
+    "thumb": "project-data/thumbs/media-mxxj7xut-jpqn6.jpg"
   },
   "media-mxxj8ihu-3c1xa": {
     "fileName": "media-mxxj8ihu-3c1xa.jpg",
     "type": "image/jpeg",
-    "size": 239549
+    "size": 239549,
+    "width": 1284,
+    "height": 2778,
+    "thumb": "project-data/thumbs/media-mxxj8ihu-3c1xa.jpg"
   },
   "trivia-mxxjxlb0-2m607": {
     "fileName": "trivia-mxxjxlb0-2m607.jpg",
     "type": "image/jpeg",
-    "size": 78485
+    "size": 78485,
+    "width": 976,
+    "height": 549,
+    "thumb": "project-data/thumbs/trivia-mxxjxlb0-2m607.jpg"
   },
   "trivia-mxwe5qfm-ilw9w": {
     "fileName": "trivia-mxwe5qfm-ilw9w.jpg",
     "type": "image/jpeg",
-    "size": 29416
+    "size": 29416,
+    "width": 600,
+    "height": 400,
+    "thumb": "project-data/thumbs/trivia-mxwe5qfm-ilw9w.jpg"
   },
   "trk-audio-mxxkhcrp-q5ywa": {
     "fileName": "trk-audio-mxxkhcrp-q5ywa.mp3",

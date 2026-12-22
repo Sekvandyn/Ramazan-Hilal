@@ -24,10 +24,24 @@ from urllib.parse import unquote, urlparse
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "project-data")
 MEDIA_DIR = os.path.join(DATA_DIR, "media")
+THUMBS_DIR = os.path.join(DATA_DIR, "thumbs")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 INDEX_PATH = os.path.join(DATA_DIR, "media-index.json")
 
 os.makedirs(MEDIA_DIR, exist_ok=True)
+os.makedirs(THUMBS_DIR, exist_ok=True)
+
+try:
+    from PIL import Image, ImageOps
+    HAS_PIL = True
+except Exception:
+    HAS_PIL = False
+
+try:
+    import cv2
+    HAS_CV2 = True
+except Exception:
+    HAS_CV2 = False
 
 # Ensure common media MIME types on Windows
 EXTRA_MIMES = {
@@ -146,6 +160,104 @@ def write_bytes_atomic(path: str, payload: bytes):
                 os.remove(tmp_path)
             except OSError:
                 pass
+
+
+def mp4_has_audio_track(fpath: str) -> bool:
+    try:
+        ext = os.path.splitext(fpath)[1].lower()
+        if ext in (".mp4", ".m4v", ".mov"):
+            with open(fpath, "rb") as f:
+                data = f.read()
+            return b"soun" in data
+    except Exception:
+        pass
+    return False
+
+
+def build_media_meta_and_thumb(mid: str, fpath: str, mime: str) -> dict:
+    """Generates a tiny 220x220 JPEG thumbnail (for 60fps heart collage & fast loading)
+    and inspects image/video metadata so live Vercel never has to download 50MB+ just to prep."""
+    meta = {}
+    ext = os.path.splitext(fpath)[1].lower()
+    is_image = mime.startswith("image/") or ext in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif")
+    is_video = mime.startswith("video/") or ext in (".mp4", ".m4v", ".mov", ".webm", ".mkv")
+    thumb_name = f"{mid}.jpg"
+    thumb_path = os.path.join(THUMBS_DIR, thumb_name)
+
+    if is_image and HAS_PIL:
+        try:
+            with Image.open(fpath) as im:
+                im = ImageOps.exif_transpose(im)
+                meta["width"], meta["height"] = im.size
+                im_rgb = im.convert("RGB")
+                # Center-crop to square and save crisp 220x220 JPEG (~10KB)
+                w, h = im_rgb.size
+                side = min(w, h)
+                left = (w - side) // 2
+                top = (h - side) // 2
+                cropped = im_rgb.crop((left, top, left + side, top + side)).resize((220, 220), Image.Resampling.LANCZOS)
+                cropped.save(thumb_path, format="JPEG", quality=82, optimize=True)
+                meta["thumb"] = f"project-data/thumbs/{thumb_name}"
+        except Exception:
+            pass
+    elif is_video:
+        meta["hasAudio"] = mp4_has_audio_track(fpath)
+        if HAS_CV2:
+            try:
+                cap = cv2.VideoCapture(fpath)
+                vw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+                vh = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+                fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+                nframes = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                if vw > 0 and vh > 0:
+                    meta["width"] = vw
+                    meta["height"] = vh
+                if fps > 0 and nframes > 0:
+                    meta["duration"] = round(nframes / fps, 2)
+                ok, frame = cap.read()
+                cap.release()
+                if ok and frame is not None and HAS_PIL:
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    im_rgb = Image.fromarray(rgb)
+                    w, h = im_rgb.size
+                    side = min(w, h)
+                    left = (w - side) // 2
+                    top = (h - side) // 2
+                    cropped = im_rgb.crop((left, top, left + side, top + side)).resize((220, 220), Image.Resampling.LANCZOS)
+                    cropped.save(thumb_path, format="JPEG", quality=82, optimize=True)
+                    meta["thumb"] = f"project-data/thumbs/{thumb_name}"
+            except Exception:
+                pass
+    return meta
+
+
+def ensure_all_thumbs_and_meta():
+    with LOCK:
+        idx = read_media_index()
+        changed = False
+        for raw_id, entry in list(idx.items()):
+            if not isinstance(entry, dict):
+                continue
+            fname = entry.get("fileName", "")
+            if not fname:
+                continue
+            fpath = os.path.join(MEDIA_DIR, fname)
+            if not os.path.isfile(fpath):
+                continue
+            mid = sanitize_id(raw_id)
+            mime = entry.get("type", "")
+            thumb_rel = entry.get("thumb", "")
+            thumb_ok = bool(thumb_rel) and os.path.isfile(os.path.join(BASE_DIR, thumb_rel))
+            needs_video_meta = mime.startswith("video/") and ("hasAudio" not in entry or "duration" not in entry or "width" not in entry)
+            needs_img_meta = mime.startswith("image/") and ("width" not in entry)
+            if not thumb_ok or needs_video_meta or needs_img_meta:
+                extra = build_media_meta_and_thumb(mid, fpath, mime)
+                if extra:
+                    entry.update(extra)
+                    changed = True
+        if changed:
+            write_json_atomic(INDEX_PATH, idx)
+        return changed
 
 
 class YilimizHandler(SimpleHTTPRequestHandler):
@@ -331,47 +443,50 @@ class YilimizHandler(SimpleHTTPRequestHandler):
                             except OSError:
                                 pass
                 write_bytes_atomic(fpath, body)
-                idx[raw_id] = {
+                entry = {
                     "fileName": fname,
                     "type": mime,
                     "size": len(body),
                 }
+                extra = build_media_meta_and_thumb(mid, fpath, mime)
+                entry.update(extra)
+                idx[raw_id] = entry
                 write_json_atomic(INDEX_PATH, idx)
 
             self.send_json({
                 "ok": True,
                 "id": raw_id,
-                "fileName": fname,
                 "url": f"project-data/media/{fname}",
-                "type": mime,
-                "size": len(body),
+                **entry,
             })
             return
 
         if path == "/api/media-clear":
             with LOCK:
-                if os.path.isdir(MEDIA_DIR):
-                    for name in os.listdir(MEDIA_DIR):
-                        fp = os.path.join(MEDIA_DIR, name)
-                        if os.path.isfile(fp):
-                            try:
-                                os.remove(fp)
-                            except OSError:
-                                pass
+                for d in (MEDIA_DIR, THUMBS_DIR):
+                    if os.path.isdir(d):
+                        for name in os.listdir(d):
+                            fp = os.path.join(d, name)
+                            if os.path.isfile(fp):
+                                try:
+                                    os.remove(fp)
+                                except OSError:
+                                    pass
                 write_json_atomic(INDEX_PATH, {})
             self.send_json({"ok": True})
             return
 
         if path == "/api/reset-all":
             with LOCK:
-                if os.path.isdir(MEDIA_DIR):
-                    for name in os.listdir(MEDIA_DIR):
-                        fp = os.path.join(MEDIA_DIR, name)
-                        if os.path.isfile(fp):
-                            try:
-                                os.remove(fp)
-                            except OSError:
-                                pass
+                for d in (MEDIA_DIR, THUMBS_DIR):
+                    if os.path.isdir(d):
+                        for name in os.listdir(d):
+                            fp = os.path.join(d, name)
+                            if os.path.isfile(fp):
+                                try:
+                                    os.remove(fp)
+                                except OSError:
+                                    pass
                 if os.path.isfile(CONFIG_PATH):
                     try:
                         os.remove(CONFIG_PATH)
@@ -455,6 +570,13 @@ class YilimizHandler(SimpleHTTPRequestHandler):
                                 deleted = True
                             except OSError:
                                 pass
+                # Delete matching thumbnail too
+                thumb_path = os.path.join(THUMBS_DIR, f"{mid}.jpg")
+                if os.path.isfile(thumb_path):
+                    try:
+                        os.remove(thumb_path)
+                    except OSError:
+                        pass
                 write_json_atomic(INDEX_PATH, idx)
             self.send_json({"ok": True, "deleted": deleted})
             return
@@ -463,6 +585,7 @@ class YilimizHandler(SimpleHTTPRequestHandler):
 
 
 def main():
+    ensure_all_thumbs_and_meta()
     port = int(os.environ.get("PORT", "8080"))
     host = "127.0.0.1"
     server = ThreadingHTTPServer((host, port), YilimizHandler)

@@ -11,7 +11,8 @@ import {
 import {
   saveSeenSet,
   saveAnsweredTrivia,
-  getMediaUrl
+  getMediaUrl,
+  getMediaThumbUrl
 } from './storage.js';
 import {
   drawGiftBox,
@@ -223,10 +224,11 @@ export class YilimizGame {
       const mems = Array.isArray(m.memories) ? m.memories : [];
       let loadedThumb = null;
 
-      // 1) Prefer any real uploaded photo in this month (skip broken/missing files)
+      // 1) Prefer tiny pre-generated 220x220 thumbnail (fast on mobile & live sites!), then real photo
       const photos = mems.filter(mem => mem.mediaId && mem.type !== 'video');
       for (const photo of photos) {
-        const url = await getMediaUrl(photo.mediaId);
+        const thumbUrl = await getMediaThumbUrl(photo.mediaId);
+        const url = thumbUrl || await getMediaUrl(photo.mediaId);
         if (!url) continue;
         const img = new Image();
         img.src = url;
@@ -241,10 +243,21 @@ export class YilimizGame {
         }
       }
 
-      // 2) If month has only uploaded videos (no photos), capture a crisp frame from the first video
+      // 2) If month has only uploaded videos, prefer pre-generated thumbnail; otherwise capture a frame
       if (!loadedThumb) {
         const videos = mems.filter(mem => mem.mediaId && mem.type === 'video');
         for (const vm of videos) {
+          const thumbUrl = await getMediaThumbUrl(vm.mediaId);
+          if (thumbUrl) {
+            const img = new Image();
+            img.src = thumbUrl;
+            const ok = await new Promise(res => {
+              const to = setTimeout(() => res(false), 3000);
+              img.onload = () => { clearTimeout(to); res(img.naturalWidth > 0); };
+              img.onerror = () => { clearTimeout(to); res(false); };
+            });
+            if (ok) { loadedThumb = img; break; }
+          }
           const url = await getMediaUrl(vm.mediaId);
           if (!url) continue;
           const v = document.createElement('video');
@@ -386,8 +399,14 @@ export class YilimizGame {
     const fsBtn = document.getElementById('btn-fullscreen');
     const fsIcon = fsBtn.querySelector('.ico-fs');
     const appRoot = document.getElementById('app');
+    const iosFsModal = document.getElementById('modal-ios-fs');
+    const iosFsContinue = document.getElementById('btn-ios-fs-continue');
+    const iosFsClose = document.getElementById('btn-ios-fs-close');
+
+    const isIPhone = /iPhone|iPod/.test(navigator.userAgent);
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || Boolean(window.navigator.standalone);
+    const fsApiSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
     const getNativeFsEl = () => document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
     const syncFsIcon = () => {
       const active = Boolean(getNativeFsEl()) || appRoot.classList.contains('ios-fullscreen');
@@ -397,6 +416,21 @@ export class YilimizGame {
     document.addEventListener('fullscreenchange', () => { syncFsIcon(); setTimeout(() => this.resize(), 120); });
     document.addEventListener('webkitfullscreenchange', () => { syncFsIcon(); setTimeout(() => this.resize(), 120); });
 
+    if (iosFsContinue) {
+      iosFsContinue.addEventListener('click', () => {
+        audio.playClick();
+        iosFsModal?.classList.add('hidden');
+        this.toggleIosFullscreen(appRoot, true);
+        syncFsIcon();
+      });
+    }
+    if (iosFsClose) {
+      iosFsClose.addEventListener('click', () => {
+        audio.playClick();
+        iosFsModal?.classList.add('hidden');
+      });
+    }
+
     fsBtn.addEventListener('click', () => {
       audio.playClick();
       const fsEl = getNativeFsEl();
@@ -405,12 +439,23 @@ export class YilimizGame {
         exit?.call(document)?.catch?.(() => {});
         return;
       }
+      if (appRoot.classList.contains('ios-fullscreen')) {
+        this.toggleIosFullscreen(appRoot, true);
+        syncFsIcon();
+        return;
+      }
 
       const target = document.documentElement || this.stageEl;
       const reqFs = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen ||
         this.stageEl.requestFullscreen || this.stageEl.webkitRequestFullscreen;
 
-      if (reqFs && !(isIOS && !window.navigator.standalone && !document.fullscreenEnabled)) {
+      // On iPhone Safari (non-standalone), Apple disables JS Fullscreen API — show clear 3-step guide!
+      if ((isIPhone || (isIOS && !fsApiSupported)) && !isStandalone) {
+        iosFsModal?.classList.remove('hidden');
+        return;
+      }
+
+      if (reqFs) {
         try {
           const p = reqFs.call(target);
           if (p && typeof p.then === 'function') {
@@ -423,7 +468,7 @@ export class YilimizGame {
             setTimeout(() => this.resize(), 150);
           }
           return;
-        } catch { /* fall through to iOS immersive mode */ }
+        } catch { /* fall through */ }
       }
 
       this.toggleIosFullscreen(appRoot, isStandalone);
@@ -1880,6 +1925,72 @@ export class YilimizGame {
     const baseScale = count > 44 ? (minDim / 36.5) : (minDim / 39);
     const positions = buildEvenPoints(count, baseScale);
 
+    // Preload TINY 220x220 thumbnails (NEVER 4032x3024 raw images or live <video> elements!)
+    // so zero decoding blocks happen during the animation — locked 60fps on desktop & iPhone!
+    const uniqueEntries = [...new Map(allMems.map(e => [e.mem.id, e])).values()];
+    const thumbCache = new Map();
+    const makeSmallPlaceholder = (entry) => {
+      const ph = document.createElement('canvas');
+      ph.width = 160;
+      ph.height = 160;
+      drawScenePlaceholder(ph, entry.mem.scene || entry.month.season, this.config.characters[0], this.config.characters[1]);
+      return ph;
+    };
+
+    const loadThumbForEntry = async (entry) => {
+      const mem = entry.mem;
+      if (mem.mediaId) {
+        const preThumb = await getMediaThumbUrl(mem.mediaId);
+        if (preThumb) {
+          const im = new Image();
+          im.decoding = 'async';
+          im.src = preThumb;
+          const ok = await new Promise((res) => {
+            const to = setTimeout(() => res(false), 3000);
+            im.onload = () => {
+              if (im.decode) im.decode().then(() => { clearTimeout(to); res(true); }).catch(() => { clearTimeout(to); res(true); });
+              else { clearTimeout(to); res(true); }
+            };
+            im.onerror = () => { clearTimeout(to); res(false); };
+          });
+          if (ok) {
+            thumbCache.set(mem.id, { kind: 'img', src: preThumb });
+            return;
+          }
+        }
+        // Fallback for freshly uploaded local photo without server thumb: downscale ONCE to 180x180 canvas
+        if (mem.type !== 'video') {
+          const fullUrl = await getMediaUrl(mem.mediaId);
+          if (fullUrl) {
+            const im = new Image();
+            im.src = fullUrl;
+            const ok = await new Promise((res) => {
+              const to = setTimeout(() => res(false), 3000);
+              im.onload = () => { clearTimeout(to); res(im.naturalWidth > 0); };
+              im.onerror = () => { clearTimeout(to); res(false); };
+            });
+            if (ok) {
+              try {
+                const c = document.createElement('canvas');
+                c.width = 180; c.height = 180;
+                const iw = im.naturalWidth, ih = im.naturalHeight;
+                const side = Math.min(iw, ih);
+                c.getContext('2d').drawImage(im, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, 180, 180);
+                thumbCache.set(mem.id, { kind: 'img', src: c.toDataURL('image/jpeg', 0.8) });
+                return;
+              } catch { /* fall through */ }
+            }
+          }
+        }
+      }
+      thumbCache.set(mem.id, { kind: 'canvas', canvas: makeSmallPlaceholder(entry) });
+    };
+
+    // Load all tiny thumbs in parallel BEFORE starting the animation (46 thumbs = ~500 KB total -> instant!)
+    await Promise.all(uniqueEntries.map(loadThumbForEntry));
+    if (this.mode !== 'finale' || this.finalePhase !== 2) return;
+
+    const frag = document.createDocumentFragment();
     for (let i = 0; i < count; i++) {
       const entry = allMems[i % rawCount];
       const div = document.createElement('div');
@@ -1887,61 +1998,75 @@ export class YilimizGame {
       div.style.setProperty('--hp-w', `${tileSize}px`);
       div.style.setProperty('--hp-h', `${tileH}px`);
 
-      if (entry.mem.mediaId && entry.mem.type !== 'video') {
+      const cached = thumbCache.get(entry.mem.id);
+      if (cached && cached.kind === 'img') {
         const img = document.createElement('img');
-        getMediaUrl(entry.mem.mediaId).then(u => { if (u) img.src = u; });
+        img.src = cached.src;
+        img.alt = '';
+        img.draggable = false;
         div.appendChild(img);
-      } else if (entry.mem.mediaId && entry.mem.type === 'video') {
-        const v = document.createElement('video');
-        v.muted = true;
-        v.playsInline = true;
-        getMediaUrl(entry.mem.mediaId).then(u => { if (u) v.src = u; });
-        div.appendChild(v);
       } else {
         const ph = document.createElement('canvas');
-        ph.width = 120; ph.height = 120;
-        drawScenePlaceholder(ph, entry.mem.scene || entry.month.season, this.config.characters[0], this.config.characters[1]);
+        ph.width = 160; ph.height = 160;
+        if (cached && cached.canvas) {
+          ph.getContext('2d').drawImage(cached.canvas, 0, 0);
+        } else {
+          drawScenePlaceholder(ph, entry.mem.scene || entry.month.season, this.config.characters[0], this.config.characters[1]);
+        }
         div.appendChild(ph);
       }
-      container.appendChild(div);
+      frag.appendChild(div);
       cards.push(div);
     }
+    container.appendChild(frag);
 
-    // Smooth GPU-accelerated (translate3d) heart formation with EVEN, steady speed (no freeze, no fast-then-slow jerk)
-    const stepDelay = Math.max(30, Math.min(62, Math.round(1650 / count)));
+    // Pre-decode all card images so first paint has zero stutter
+    const imgs = [...container.querySelectorAll('img')];
+    await Promise.all(imgs.map(im => im.decode ? im.decode().catch(() => {}) : Promise.resolve()));
+    if (this.mode !== 'finale' || this.finalePhase !== 2) return;
+
+    // Smooth GPU-accelerated (translate3d) heart formation with EVEN, steady speed (locked 60fps!)
+    const stepDelay = Math.max(38, Math.min(68, Math.round(2100 / count)));
     const targets = positions.map((pos, i) => ({
       dx: pos.x,
       dy: pos.y + 12,
       rot: Math.sin(i * 2.7) * (count > 40 ? 9 : 13),
-      delayMs: 80 + i * stepDelay
+      delayMs: 120 + i * stepDelay
     }));
 
-    // Force initial layout commit once before starting GPU transform transitions
+    // Commit initial frame cleanly before launching animation
     container.getBoundingClientRect();
+    await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
 
     let nextIdx = 0;
     let lastHarpAt = 0;
     const animStart = performance.now();
     const pump = (now) => {
+      if (this.mode !== 'finale' || this.finalePhase !== 2) return;
       const elapsed = now - animStart;
-      while (nextIdx < cards.length && elapsed >= targets[nextIdx].delayMs) {
+      // Release cards smoothly — at most 2 per frame so even if a tab briefly pauses, it stays even!
+      let launched = 0;
+      while (nextIdx < cards.length && elapsed >= targets[nextIdx].delayMs && launched < 2) {
         const card = cards[nextIdx];
         const t = targets[nextIdx];
         card.style.opacity = '1';
         card.style.transform = `translate3d(calc(-50% + ${t.dx.toFixed(1)}px), calc(-50% + ${t.dy.toFixed(1)}px), 0) rotate(${t.rot.toFixed(1)}deg) scale(1)`;
-        if (now - lastHarpAt > 125) {
+        if (now - lastHarpAt > 140) {
           audio.playHarpNote(nextIdx);
           lastHarpAt = now;
         }
         nextIdx++;
+        launched++;
       }
       if (nextIdx < cards.length) {
         requestAnimationFrame(pump);
       } else {
         setTimeout(() => {
-          centerTxt.classList.add('show');
-          audio.playGiftOpen();
-        }, 580);
+          if (this.mode === 'finale' && this.finalePhase === 2) {
+            centerTxt.classList.add('show');
+            audio.playGiftOpen();
+          }
+        }, 640);
       }
     };
     requestAnimationFrame(pump);

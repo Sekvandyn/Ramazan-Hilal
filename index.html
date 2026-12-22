@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Yılımız" />
   <meta name="theme-color" content="#14122a" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <title>Yılımız — bir hediye oyunu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -284,6 +286,25 @@
 
       <!-- Toast notifications -->
       <div id="toast" class="toast hidden"></div>
+
+      <!-- iOS Safari Fullscreen Guide Modal -->
+      <div id="modal-ios-fs" class="modal-backdrop hidden">
+        <div class="ios-fs-card">
+          <div class="ios-fs-title pixel-text">IPHONE TAM EKRAN</div>
+          <p class="ios-fs-desc hand-text">
+            Apple, iPhone Safari sekmelerinde adres çubuğunu butonla gizlemeye izin vermez. URL çubuğunu <strong>tamamen</strong> kaldırmak için:
+          </p>
+          <ol class="ios-fs-steps hand-text">
+            <li>Safari alt/üst çubuğundaki <strong>Paylaş (□↑)</strong> simgesine dokun</li>
+            <li>Listeden <strong>"Ana Ekrana Ekle"</strong> seçeneğini seç</li>
+            <li>Ana ekrana eklenen <strong>Yılımız</strong> simgesinden aç</li>
+          </ol>
+          <div class="ios-fs-actions">
+            <button id="btn-ios-fs-continue" class="px-btn px-btn-mint px-btn-sm">Tam görünümde devam et</button>
+            <button id="btn-ios-fs-close" class="px-btn px-btn-cream px-btn-sm">Kapat</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

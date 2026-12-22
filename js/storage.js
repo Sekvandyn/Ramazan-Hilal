@@ -130,14 +130,15 @@ async function detectStorageMode() {
 
   // 2) Try static deployed project-data/ folder (Vercel / Netlify / GitHub Pages)
   try {
-    const cfgRes = await fetch('./project-data/config.json', { cache: 'no-cache' });
+    const bust = `v=${Date.now()}`;
+    const cfgRes = await fetch(`./project-data/config.json?${bust}`, { cache: 'no-store' });
     if (cfgRes.ok) {
       const cfg = await cfgRes.json();
       if (cfg && typeof cfg === 'object') {
         staticConfigData = cfg;
         storageMode = 'static';
         try {
-          const idxRes = await fetch('./project-data/media-index.json', { cache: 'no-cache' });
+          const idxRes = await fetch(`./project-data/media-index.json?${bust}`, { cache: 'no-store' });
           if (idxRes.ok) {
             const idx = await idxRes.json();
             if (idx && typeof idx === 'object') fileMediaIndex = idx;
@@ -385,7 +386,12 @@ async function uploadMediaToServer(id, blob, explicitType = '', fileName = '') {
   fileMediaIndex[id] = {
     fileName: info.fileName,
     type: info.type || mime,
-    size: info.size || blob.size || 0
+    size: info.size || blob.size || 0,
+    ...(info.thumb ? { thumb: info.thumb } : {}),
+    ...(typeof info.hasAudio === 'boolean' ? { hasAudio: info.hasAudio } : {}),
+    ...(info.width ? { width: info.width } : {}),
+    ...(info.height ? { height: info.height } : {}),
+    ...(info.duration ? { duration: info.duration } : {})
   };
   return `${info.url}?v=${Date.now()}`;
 }
@@ -457,6 +463,27 @@ export async function getMediaUrl(id) {
   const url = URL.createObjectURL(rec.blob);
   blobUrlCache.set(id, url);
   return url;
+}
+
+export async function getMediaMeta(id) {
+  if (!id) return null;
+  await detectStorageMode();
+  if (storageMode === 'file' || storageMode === 'static') {
+    return fileMediaIndex[id] || null;
+  }
+  return null;
+}
+
+export async function getMediaThumbUrl(id) {
+  if (!id) return null;
+  await detectStorageMode();
+  if (storageMode === 'file' || storageMode === 'static') {
+    const entry = fileMediaIndex[id];
+    if (entry && entry.thumb) {
+      return `./${entry.thumb.replace(/^\.?\//, '')}`;
+    }
+  }
+  return null;
 }
 
 export async function deleteMedia(id) {

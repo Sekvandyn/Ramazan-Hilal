@@ -143,7 +143,7 @@ export class AdminPanel {
       warn.style.background = '#fff3cd';
       warn.style.borderColor = '#e0a943';
       warn.style.padding = '10px 14px';
-      warn.innerHTML = '<p class="adm-note" style="color:#6d4a08;font-weight:600;margin:0;">⚠ Dosya sunucusu (baslat.bat) çalışmıyor. Yaptığınız değişiklikler şu an sadece bu tarayıcıda saklanır, <code>project-data/</code> klasörüne yazılmaz! Canlıya yansıtmak için projeyi <strong>baslat.bat</strong> ile açın.</p>';
+      warn.innerHTML = '<p class="adm-note" style="color:#6d4a08;font-weight:600;margin:0;line-height:1.45;">⚠ Canlı sitede (GitHub / Vercel) doğrudan repo dosyaları değiştirilemez. Burada yaptığınız değişiklikler sadece bu tarayıcıda saklanır. Canlı siteyi güncellemek için:<br>1) Bilgisayarda <strong>baslat.bat</strong> ile açıp düzenleyin (<code>project-data/</code> otomatik güncellenir).<br>2) Değişiklikleri GitHub\'a push edin (Vercel otomatik yenilenir).<br><em>İpucu: Şu anki değişiklikleri aktarmak için "Yedekle / Sıfırla → Tam Yedeği İndir" ile indirip baslat.bat üzerinde yükleyebilirsiniz.</em></p>';
       this.body.appendChild(warn);
     }
 
