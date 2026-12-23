@@ -16,7 +16,8 @@ import {
   saveAnsweredTrivia,
   getMediaUrl,
   getMediaThumbUrl,
-  getPrebuiltRecapInfo
+  getPrebuiltRecapInfo,
+  FALLBACK_RECAP_URL
 } from './storage.js';
 import {
   drawGiftBox,
@@ -2360,26 +2361,51 @@ export class YilimizGame {
       const prebuilt = await getPrebuiltRecapInfo();
       if (prebuilt.exists && prebuilt.url) {
         if (preAudioCtx) { try { preAudioCtx.close(); } catch { /* ignore */ } preAudioCtx = null; }
-        if (titleEl) titleEl.textContent = 'VİDEO İNDİRİLİYOR';
-        if (statusEl) statusEl.textContent = 'Hazır video indiriliyor...';
-        if (barEl) barEl.style.width = '20%';
-        const res = await fetch(`${prebuilt.url}?v=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error('Hazır video indirilemedi');
-        const blob = await res.blob();
+        const fileName = `yilimiz-${this.config.meta.year}-9x16.mp4`;
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const fileName = `yilimiz-${this.config.meta.year}-9x16.mp4`;
-        if (!isIOS) {
-          const autoUrl = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = autoUrl;
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(autoUrl), 10000);
+        const sizeMB = prebuilt.size ? (prebuilt.size / (1024 * 1024)).toFixed(1) : '';
+
+        if (titleEl) titleEl.textContent = 'VİDEO HAZIR ♥';
+        if (statusEl) {
+          statusEl.textContent = isIOS
+            ? `Hazır video bulundu (MP4${sizeMB ? `, ${sizeMB} MB` : ''}). İndirmek için aşağıdaki butona dokun.`
+            : `Hazır video (MP4${sizeMB ? `, ${sizeMB} MB` : ''}) indiriliyor...`;
         }
-        result = { ok: true, format: 'mp4', blob, fileName, isIOS, prebuilt: true };
+        if (barEl) barEl.style.width = '100%';
+        if (hintEl) {
+          hintEl.textContent = isIOS
+            ? 'iPhone\'da indirilen video Dosyalar → İndirilenler veya paylaş menüsünden Fotoğraflar\'a kaydedilir.'
+            : 'Tekrar indirmek istersen aşağıdaki butonu kullanabilirsin.';
+        }
+
+        if (overlay && actionsEl && dlLink && closeBtn) {
+          dlLink.href = prebuilt.url;
+          dlLink.download = fileName;
+          dlLink.textContent = `⬇ Videoyu İndir${sizeMB ? ` (${sizeMB} MB)` : ''}`;
+          if (shareBtn) shareBtn.classList.add('hidden');
+          actionsEl.classList.remove('hidden');
+
+          // On desktop, trigger direct download cleanly (no double RAM buffering for 67MB file!)
+          if (!isIOS) {
+            const a = document.createElement('a');
+            a.href = prebuilt.url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }
+
+          closeBtn.onclick = () => {
+            overlay.classList.add('hidden');
+            actionsEl.classList.add('hidden');
+          };
+        }
+
+        audio.setExportPaused(false);
+        audio.playSuccess();
+        this.showToast(isIOS ? 'Hazır video açıldı! İndir butonuna dokun.' : 'Video (.mp4) indiriliyor!');
+        return;
       } else {
         result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
           const prefix = phaseLabel || 'KAYDEDİLİYOR...';
@@ -2441,8 +2467,39 @@ export class YilimizGame {
     } catch (err) {
       console.error(err);
       audio.setExportPaused(false);
-      if (overlay) overlay.classList.add('hidden');
-      this.showToast(`Video oluşturulamadı${err?.message ? ': ' + err.message : ''}`);
+      // Guaranteed safety net: if live video export fails (e.g. on iPhone Safari), offer direct download of the pre-uploaded MP4!
+      const fileName = `yilimiz-${this.config.meta.year}-9x16.mp4`;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (overlay && actionsEl && dlLink && closeBtn) {
+        if (titleEl) titleEl.textContent = 'HAZIR VİDEO İNDİR';
+        if (statusEl) statusEl.textContent = 'Canlı kayıt yapılamadı, hazır video bağlantısı açıldı ♥';
+        if (barEl) barEl.style.width = '100%';
+        if (hintEl) hintEl.textContent = isIOS
+          ? 'Aşağıdaki butona dokunarak hazır videoyu doğrudan indirebilirsin.'
+          : 'Hazır MP4 videoyu indirmek için aşağıdaki butona tıkla.';
+        dlLink.href = FALLBACK_RECAP_URL;
+        dlLink.download = fileName;
+        dlLink.textContent = '⬇ Hazır Videoyu İndir (MP4)';
+        if (shareBtn) shareBtn.classList.add('hidden');
+        actionsEl.classList.remove('hidden');
+        closeBtn.onclick = () => {
+          overlay.classList.add('hidden');
+          actionsEl.classList.add('hidden');
+        };
+        if (!isIOS) {
+          const a = document.createElement('a');
+          a.href = FALLBACK_RECAP_URL;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        this.showToast('Hazır video indirme bağlantısı açıldı!');
+      } else {
+        if (overlay) overlay.classList.add('hidden');
+        this.showToast(`Video oluşturulamadı${err?.message ? ': ' + err.message : ''}`);
+      }
     } finally {
       btn.disabled = false;
       btn.textContent = '🎬 VİDEOMUZU KAYDET';

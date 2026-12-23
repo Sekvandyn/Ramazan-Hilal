@@ -543,14 +543,19 @@ export async function convertWebmToMp4OnServer(webmBlob) {
   }
 }
 
+export const FALLBACK_RECAP_URL = './project-data/yilimiz-2026-9x16%20(1).mp4';
+
 export async function getPrebuiltRecapInfo() {
-  try {
-    const res = await fetch(`./project-data/recap.mp4?v=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
-    if (res.ok) {
-      const len = Number(res.headers.get('Content-Length') || '0');
-      return { exists: true, url: './project-data/recap.mp4', size: Number.isFinite(len) ? len : 0 };
-    }
-  } catch { /* not present */ }
+  const candidates = ['./project-data/recap.mp4', FALLBACK_RECAP_URL];
+  for (const cand of candidates) {
+    try {
+      const res = await fetch(`${cand}?v=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+      if (res.ok) {
+        const len = Number(res.headers.get('Content-Length') || '0');
+        return { exists: true, url: cand, size: Number.isFinite(len) ? len : 0 };
+      }
+    } catch { /* try next candidate */ }
+  }
   return { exists: false, url: null, size: 0 };
 }
 
