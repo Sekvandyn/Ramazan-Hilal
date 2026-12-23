@@ -950,42 +950,74 @@ export async function exportRecapVideo(config, onProgress) {
   if (audioDest) combinedTracks.push(...audioDest.stream.getAudioTracks());
   const stream = new MediaStream(combinedTracks);
 
-  // Widely compatible 720p codecs (Main L3.1 MP4 first -> Baseline -> VP8 WebM -> VP9 WebM)
-  const mimeCandidates = audioDest
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // Widely compatible 720p codecs — on iOS Safari prefer clean 'video/mp4' first so WebKit picks its native HW encoder!
+  const mimeCandidates = isIOS
     ? [
-        'video/mp4;codecs=avc1.4D401F,mp4a.40.2',
-        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
         'video/mp4',
-        'video/webm;codecs=vp8,opus',
-        'video/webm;codecs=vp9,opus',
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1.4D401F,mp4a.40.2',
         'video/webm'
       ]
-    : [
-        'video/mp4;codecs=avc1.4D401F',
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4',
-        'video/webm;codecs=vp8',
-        'video/webm;codecs=vp9',
-        'video/webm'
-      ];
-  const supportedMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-  const isNativeMp4 = supportedMime.startsWith('video/mp4');
+    : (audioDest
+        ? [
+            'video/mp4;codecs=avc1.4D401F,mp4a.40.2',
+            'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+            'video/mp4',
+            'video/webm;codecs=vp8,opus',
+            'video/webm;codecs=vp9,opus',
+            'video/webm'
+          ]
+        : [
+            'video/mp4;codecs=avc1.4D401F',
+            'video/mp4;codecs=avc1.42E01E',
+            'video/mp4',
+            'video/webm;codecs=vp8',
+            'video/webm;codecs=vp9',
+            'video/webm'
+          ]);
+  const supportedMime = mimeCandidates.find(m => {
+    try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+  }) || '';
 
-  // Sharp 4.5 Mbps for 720x1280 @ 25fps (zero encoder choke, crisp on phones & WhatsApp!)
-  const recOpts = { videoBitsPerSecond: 4_500_000 };
+  // Create MediaRecorder with safe fallbacks so iOS Safari never rejects bitrate/codec combinations
+  let recorder;
+  const recOpts = { videoBitsPerSecond: isIOS ? 3_500_000 : 4_500_000 };
   if (supportedMime) recOpts.mimeType = supportedMime;
-  if (audioDest) recOpts.audioBitsPerSecond = 160_000;
+  if (audioDest && !isIOS) recOpts.audioBitsPerSecond = 160_000;
+  try {
+    recorder = new MediaRecorder(stream, recOpts);
+  } catch {
+    try {
+      recorder = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
+    } catch {
+      recorder = new MediaRecorder(stream);
+    }
+  }
+  const actualMime = (recorder.mimeType || supportedMime || (isIOS ? 'video/mp4' : 'video/webm')).toLowerCase();
+  const isNativeMp4 = actualMime.startsWith('video/mp4') || (!actualMime.includes('webm') && isIOS);
 
-  const recorder = new MediaRecorder(stream, recOpts);
   const chunks = [];
-  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  let recordedBytes = 0;
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) {
+      chunks.push(e.data);
+      recordedBytes += e.data.size;
+    }
+  };
 
   const done = new Promise((resolve) => {
     let settled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
-      resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
+      // Wait 120ms so any final queued ondataavailable chunk lands before assembling Blob
+      setTimeout(() => {
+        const mimeOut = isNativeMp4 ? 'video/mp4' : (recorder.mimeType || supportedMime || 'video/webm');
+        resolve(new Blob(chunks, { type: mimeOut }));
+      }, 120);
     };
     recorder.onstop = finish;
     recorder.onerror = () => finish();
@@ -993,33 +1025,32 @@ export async function exportRecapVideo(config, onProgress) {
 
   const finalizeRecorder = async () => {
     if (onProgress) onProgress(99, 'SONLANDIRILIYOR...');
-    try {
-      if (recorder.state === 'recording' && typeof recorder.requestData === 'function') {
-        recorder.requestData();
-      }
-    } catch { /* ignore */ }
+    // IMPORTANT: Do NOT call requestData() or stop stream tracks BEFORE onstop fires!
+    // Killing tracks early on iOS Safari aborts MP4 moov muxing and yields a 0-byte blob.
     try {
       if (recorder.state !== 'inactive') {
         recorder.stop();
       }
     } catch { /* ignore */ }
-    // Give iOS Safari a brief moment to flush final chunks, then stop tracks & cap wait at 6s so 99% can NEVER hang!
-    setTimeout(() => {
-      try { stream.getTracks().forEach(tr => tr.stop()); } catch { /* ignore */ }
-    }, 350);
 
     const blob = await Promise.race([
       done,
       new Promise((resolve) => setTimeout(() => {
-        resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
-      }, 6000))
+        const mimeOut = isNativeMp4 ? 'video/mp4' : (recorder.mimeType || supportedMime || 'video/webm');
+        resolve(new Blob(chunks, { type: mimeOut }));
+      }, 25000))
     ]);
     try { stream.getTracks().forEach(tr => tr.stop()); } catch { /* ignore */ }
     return blob;
   };
 
-  // Start WITHOUT timeslice so container header & duration stay intact
-  recorder.start();
+  // On iOS Safari, pass a 1000ms timeslice so chunks stream continuously (prevents 0-byte single-buffer loss on long videos!)
+  // On desktop, start without timeslice for clean single-pass WebM/MP4 headers.
+  if (isIOS) {
+    recorder.start(1000);
+  } else {
+    recorder.start();
+  }
   const recStartedWall = performance.now();
   startSong();
 
@@ -1419,17 +1450,15 @@ export async function exportRecapVideo(config, onProgress) {
     } catch { /* keep fixed WebM */ }
   }
 
-  const fileName = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
-  if (onProgress) onProgress(100, 'HAZIR');
-
   if (!finalBlob || finalBlob.size === 0) {
     throw new Error('Videodan veri alınamadı (boş dosya).');
   }
 
+  const fileName = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
+  if (onProgress) onProgress(100, 'HAZIR');
+
   // On non-iOS browsers trigger automatic download right away;
   // iOS Safari blocks synthetic a.click() after long async work, so the overlay buttons handle it cleanly with a real tap!
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!isIOS) {
     const url = URL.createObjectURL(finalBlob);
     const a = document.createElement('a');

@@ -2402,7 +2402,7 @@ export class YilimizGame {
       console.error(err);
       audio.setExportPaused(false);
       if (overlay) overlay.classList.add('hidden');
-      this.showToast('Video oluşturulamadı');
+      this.showToast(`Video oluşturulamadı${err?.message ? ': ' + err.message : ''}`);
     } finally {
       btn.disabled = false;
       btn.textContent = '🎬 VİDEOMUZU KAYDET';
