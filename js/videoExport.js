@@ -474,7 +474,8 @@ function fmtTime(sec) {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
-export async function exportRecapVideo(config, onProgress) {
+export async function exportRecapVideo(config, onProgress, opts = {}) {
+  const skipAutoDownload = Boolean(opts.skipAutoDownload);
   // Crisp HD 9:16 phone resolution — matches uploaded video resolution (720x1280) with zero encoder overload!
   const width = 720;
   const height = 1280;
@@ -1139,7 +1140,9 @@ export async function exportRecapVideo(config, onProgress) {
     lastVidTime = -1;
     lastVidMoveWall = now;
 
-    if (sl.hasAudio && mixCtx && audioDest) {
+    // On iOS Safari, creating/disconnecting MediaElementSource mid-recording can stall WebKit's MediaRecorder!
+    // Skip dynamic node rewiring on iOS so the video + song always finish cleanly without hanging at 99%.
+    if (!isIOS && sl.hasAudio && mixCtx && audioDest) {
       pauseSong();
       try {
         const srcNode = mixCtx.createMediaElementSource(vid);
@@ -1150,6 +1153,9 @@ export async function exportRecapVideo(config, onProgress) {
         currentVidSrcNode = srcNode;
         currentVidGainNode = vGain;
       } catch { /* ignore */ }
+    } else if (isIOS && sl.hasAudio) {
+      vid.muted = true;
+      startSong();
     } else {
       startSong();
     }
@@ -1457,9 +1463,9 @@ export async function exportRecapVideo(config, onProgress) {
   const fileName = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
   if (onProgress) onProgress(100, 'HAZIR');
 
-  // On non-iOS browsers trigger automatic download right away;
+  // On non-iOS browsers trigger automatic download right away (unless caller opted out);
   // iOS Safari blocks synthetic a.click() after long async work, so the overlay buttons handle it cleanly with a real tap!
-  if (!isIOS) {
+  if (!isIOS && !skipAutoDownload) {
     const url = URL.createObjectURL(finalBlob);
     const a = document.createElement('a');
     a.href = url;

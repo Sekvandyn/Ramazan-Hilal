@@ -15,7 +15,8 @@ import {
   saveSeenSet,
   saveAnsweredTrivia,
   getMediaUrl,
-  getMediaThumbUrl
+  getMediaThumbUrl,
+  getPrebuiltRecapInfo
 } from './storage.js';
 import {
   drawGiftBox,
@@ -2342,12 +2343,38 @@ export class YilimizGame {
     audio.setExportPaused(true);
     let readyBlobUrl = null;
     try {
-      const result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
-        const prefix = phaseLabel || 'KAYDEDİLİYOR...';
-        btn.textContent = `${prefix} %${pct}`;
-        if (statusEl) statusEl.textContent = `${prefix} • %${pct}`;
-        if (barEl) barEl.style.width = `${Math.max(1, Math.min(100, pct))}%`;
-      });
+      let result = null;
+      // FAST & 100% RELIABLE PATH FOR iPHONE: If pre-rendered project-data/recap.mp4 exists, download it directly!
+      const prebuilt = await getPrebuiltRecapInfo();
+      if (prebuilt.exists && prebuilt.url) {
+        if (titleEl) titleEl.textContent = 'VİDEO İNDİRİLİYOR';
+        if (statusEl) statusEl.textContent = 'Hazır video indiriliyor...';
+        if (barEl) barEl.style.width = '20%';
+        const res = await fetch(`${prebuilt.url}?v=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Hazır video indirilemedi');
+        const blob = await res.blob();
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const fileName = `yilimiz-${this.config.meta.year}-9x16.mp4`;
+        if (!isIOS) {
+          const autoUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = autoUrl;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(autoUrl), 10000);
+        }
+        result = { ok: true, format: 'mp4', blob, fileName, isIOS, prebuilt: true };
+      } else {
+        result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
+          const prefix = phaseLabel || 'KAYDEDİLİYOR...';
+          btn.textContent = `${prefix} %${pct}`;
+          if (statusEl) statusEl.textContent = `${prefix} • %${pct}`;
+          if (barEl) barEl.style.width = `${Math.max(1, Math.min(100, pct))}%`;
+        });
+      }
       audio.setExportPaused(false);
       audio.playSuccess();
 

@@ -27,6 +27,7 @@ MEDIA_DIR = os.path.join(DATA_DIR, "media")
 THUMBS_DIR = os.path.join(DATA_DIR, "thumbs")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 INDEX_PATH = os.path.join(DATA_DIR, "media-index.json")
+RECAP_PATH = os.path.join(DATA_DIR, "recap.mp4")
 
 os.makedirs(MEDIA_DIR, exist_ok=True)
 os.makedirs(THUMBS_DIR, exist_ok=True)
@@ -304,6 +305,8 @@ class YilimizHandler(SimpleHTTPRequestHandler):
                 "ok": True,
                 "mode": "file",
                 "hasConfig": os.path.isfile(CONFIG_PATH),
+                "hasRecap": os.path.isfile(RECAP_PATH),
+                "recapSize": os.path.getsize(RECAP_PATH) if os.path.isfile(RECAP_PATH) else 0,
                 "mediaCount": len(idx),
                 "hasFfmpeg": HAS_FFMPEG,
                 "dataDir": "project-data",
@@ -512,6 +515,18 @@ class YilimizHandler(SimpleHTTPRequestHandler):
             self.send_json({"ok": True})
             return
 
+        if path == "/api/recap":
+            body = self.read_body()
+            if not body:
+                self.send_json({"ok": False, "error": "empty_body"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            with LOCK:
+                write_bytes_atomic(RECAP_PATH, body)
+            sys.stdout.write(f"[server] project-data/recap.mp4 KAYDEDILDI ({len(body)} byte)\n")
+            sys.stdout.flush()
+            self.send_json({"ok": True, "url": "project-data/recap.mp4", "size": len(body)})
+            return
+
         if path == "/api/convert-mp4":
             if not HAS_FFMPEG:
                 self.send_json({"ok": False, "error": "ffmpeg_not_found"}, status=HTTPStatus.NOT_IMPLEMENTED)
@@ -558,6 +573,18 @@ class YilimizHandler(SimpleHTTPRequestHandler):
     def do_DELETE(self):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+
+        if path == "/api/recap":
+            deleted = False
+            with LOCK:
+                if os.path.isfile(RECAP_PATH):
+                    try:
+                        os.remove(RECAP_PATH)
+                        deleted = True
+                    except OSError:
+                        pass
+            self.send_json({"ok": True, "deleted": deleted})
+            return
 
         if path.startswith("/api/media/"):
             raw_id = path[len("/api/media/"):]

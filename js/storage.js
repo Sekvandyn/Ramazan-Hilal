@@ -543,6 +543,38 @@ export async function convertWebmToMp4OnServer(webmBlob) {
   }
 }
 
+export async function getPrebuiltRecapInfo() {
+  try {
+    const res = await fetch(`./project-data/recap.mp4?v=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+    if (res.ok) {
+      const len = Number(res.headers.get('Content-Length') || '0');
+      return { exists: true, url: './project-data/recap.mp4', size: Number.isFinite(len) ? len : 0 };
+    }
+  } catch { /* not present */ }
+  return { exists: false, url: null, size: 0 };
+}
+
+export async function uploadPrebuiltRecap(blob) {
+  await detectStorageMode();
+  if (storageMode !== 'file') {
+    throw new Error('Hazır videoyu project-data klasörüne kaydetmek için baslat.bat çalışıyor olmalıdır.');
+  }
+  const res = await fetch('/api/recap', {
+    method: 'POST',
+    headers: { 'Content-Type': blob.type || 'video/mp4' },
+    body: blob
+  });
+  if (!res.ok) throw new Error('recap.mp4 sunucuya kaydedilemedi');
+  return await res.json();
+}
+
+export async function deletePrebuiltRecap() {
+  await detectStorageMode();
+  if (storageMode !== 'file') return false;
+  const res = await fetch('/api/recap', { method: 'DELETE' });
+  return res.ok;
+}
+
 export async function resetAllData() {
   await detectStorageMode();
   if (storageMode === 'file') {

@@ -13,8 +13,12 @@ import {
   blobToDataUrl,
   dataUrlToBlob,
   resetAllData,
-  makeId
+  makeId,
+  getPrebuiltRecapInfo,
+  uploadPrebuiltRecap,
+  deletePrebuiltRecap
 } from './storage.js';
+import { exportRecapVideo } from './videoExport.js';
 import {
   drawCharacter,
   drawScenePlaceholder,
@@ -903,6 +907,105 @@ export class AdminPanel {
       expCard.appendChild(au);
     }
     this.body.appendChild(expCard);
+
+    // 4. Pre-rendered Recap MP4 (Instant & 100% reliable download on iPhone!)
+    const preCard = document.createElement('div');
+    preCard.className = 'adm-card';
+    preCard.innerHTML = '<h3>4. Hazır Final Videosu (iPhone İçin Sorunsuz İndirme)</h3>';
+    const preNote = document.createElement('p');
+    preNote.className = 'adm-note';
+    preNote.textContent = 'iPhone Safari tarayıcıda uzun video kaydederken takılabiliyor. Videoyu bilgisayarınızda bir kez oluşturup "project-data/recap.mp4" olarak kaydederseniz, iPhone dahil tüm cihazlardan "VİDEOMUZU KAYDET" dendiğinde anında ve hatasız indirilir.';
+    preCard.appendChild(preNote);
+
+    const preStatus = document.createElement('p');
+    preStatus.className = 'adm-note';
+    preStatus.style.fontWeight = '600';
+    preStatus.textContent = 'Kontrol ediliyor...';
+    preCard.appendChild(preStatus);
+
+    const preAct = document.createElement('div');
+    preAct.className = 'adm-actions-inline';
+
+    const genBtn = document.createElement('button');
+    genBtn.className = 'px-btn px-btn-mint px-btn-sm';
+    genBtn.textContent = '🎬 Bilgisayarda Oluştur & Klasöre Kaydet';
+    genBtn.addEventListener('click', async () => {
+      if (getStorageModeInfo().mode !== 'file') {
+        alert('Bu özellik için projeyi baslat.bat ile açmış olmalısınız.');
+        return;
+      }
+      genBtn.disabled = true;
+      const overlay = document.getElementById('export-overlay');
+      const statusEl = document.getElementById('export-status');
+      const barEl = document.getElementById('export-bar-fill');
+      const actionsEl = document.getElementById('export-actions');
+      if (overlay) overlay.classList.remove('hidden');
+      if (actionsEl) actionsEl.classList.add('hidden');
+      try {
+        const res = await exportRecapVideo(this.config, (pct, label) => {
+          genBtn.textContent = `${label || 'HAZIRLANIYOR'} %${pct}`;
+          if (statusEl) statusEl.textContent = `${label || 'HAZIRLANIYOR'} • %${pct}`;
+          if (barEl) barEl.style.width = `${Math.max(1, Math.min(100, pct))}%`;
+        }, { skipAutoDownload: true });
+        if (res && res.blob) {
+          preStatus.textContent = 'project-data/recap.mp4 dosyasına kaydediliyor...';
+          await uploadPrebuiltRecap(res.blob);
+          const mb = (res.blob.size / (1024 * 1024)).toFixed(1);
+          preStatus.style.color = '#1e6e49';
+          preStatus.textContent = `✓ Hazır video kaydedildi: project-data/recap.mp4 (${mb} MB). GitHub'a push ettiğinizde iPhone'dan anında indirilir!`;
+        }
+      } catch (err) {
+        preStatus.style.color = '#b84230';
+        preStatus.textContent = 'Hata: ' + err.message;
+      } finally {
+        if (overlay) overlay.classList.add('hidden');
+        genBtn.disabled = false;
+        genBtn.textContent = '🎬 Bilgisayarda Oluştur & Klasöre Kaydet';
+      }
+    });
+    preAct.appendChild(genBtn);
+
+    const upLbl = document.createElement('label');
+    upLbl.className = 'adm-upload-btn';
+    upLbl.textContent = '⬆ Hazır MP4 Yükle';
+    const upInp = document.createElement('input');
+    upInp.type = 'file';
+    upInp.accept = 'video/mp4,video/*';
+    upInp.addEventListener('change', async () => {
+      const f = upInp.files?.[0];
+      if (!f) return;
+      try {
+        await uploadPrebuiltRecap(f);
+        this.renderTab();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+    upLbl.appendChild(upInp);
+    preAct.appendChild(upLbl);
+
+    const delPreBtn = document.createElement('button');
+    delPreBtn.className = 'adm-btn-danger hidden';
+    delPreBtn.textContent = 'Hazır Videoyu Sil';
+    delPreBtn.addEventListener('click', async () => {
+      await deletePrebuiltRecap();
+      this.renderTab();
+    });
+    preAct.appendChild(delPreBtn);
+    preCard.appendChild(preAct);
+    this.body.appendChild(preCard);
+
+    getPrebuiltRecapInfo().then((info) => {
+      if (info.exists) {
+        const mb = info.size ? ` (${(info.size / (1024 * 1024)).toFixed(1)} MB)` : '';
+        preStatus.style.color = '#1e6e49';
+        preStatus.textContent = `✓ Hazır video mevcut: project-data/recap.mp4${mb} — iPhone ve tüm cihazlarda anında indirilir!`;
+        delPreBtn.classList.remove('hidden');
+      } else {
+        preStatus.style.color = '#7a5210';
+        preStatus.textContent = 'Henüz hazır video oluşturulmadı. Bilgisayarda bir kez oluşturmanız önerilir.';
+      }
+    });
   }
 
   // ==================== TAB: SPEECH BUBBLES ====================
