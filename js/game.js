@@ -2340,6 +2340,18 @@ export class YilimizGame {
     if (actionsEl) actionsEl.classList.add('hidden');
     if (hintEl) hintEl.textContent = 'Lütfen bu pencereyi kapatmayın ve başka sekmeye geçmeyin.';
 
+    // Create & unlock AudioContext SYNCHRONOUSLY inside the user tap gesture (required by iOS Safari!)
+    let preAudioCtx = null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        preAudioCtx = new AC();
+        if (preAudioCtx.state === 'suspended') {
+          preAudioCtx.resume().catch(() => {});
+        }
+      }
+    } catch { preAudioCtx = null; }
+
     audio.setExportPaused(true);
     let readyBlobUrl = null;
     try {
@@ -2347,6 +2359,7 @@ export class YilimizGame {
       // FAST & 100% RELIABLE PATH FOR iPHONE: If pre-rendered project-data/recap.mp4 exists, download it directly!
       const prebuilt = await getPrebuiltRecapInfo();
       if (prebuilt.exists && prebuilt.url) {
+        if (preAudioCtx) { try { preAudioCtx.close(); } catch { /* ignore */ } preAudioCtx = null; }
         if (titleEl) titleEl.textContent = 'VİDEO İNDİRİLİYOR';
         if (statusEl) statusEl.textContent = 'Hazır video indiriliyor...';
         if (barEl) barEl.style.width = '20%';
@@ -2373,7 +2386,7 @@ export class YilimizGame {
           btn.textContent = `${prefix} %${pct}`;
           if (statusEl) statusEl.textContent = `${prefix} • %${pct}`;
           if (barEl) barEl.style.width = `${Math.max(1, Math.min(100, pct))}%`;
-        });
+        }, { audioCtx: preAudioCtx });
       }
       audio.setExportPaused(false);
       audio.playSuccess();

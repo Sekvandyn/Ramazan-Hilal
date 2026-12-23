@@ -476,6 +476,8 @@ function fmtTime(sec) {
 
 export async function exportRecapVideo(config, onProgress, opts = {}) {
   const skipAutoDownload = Boolean(opts.skipAutoDownload);
+  const preUnlockedAudioCtx = opts.audioCtx || null;
+  const forceVideoOnly = Boolean(opts.forceVideoOnly);
   // Crisp HD 9:16 phone resolution — matches uploaded video resolution (720x1280) with zero encoder overload!
   const width = 720;
   const height = 1280;
@@ -848,57 +850,66 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
 
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC && (musicId || hasAudibleVideos)) {
-      mixCtx = new AC();
+    if (!forceVideoOnly && (preUnlockedAudioCtx || AC) && (musicId || hasAudibleVideos)) {
+      mixCtx = preUnlockedAudioCtx || new AC();
       if (mixCtx.state === 'suspended') {
         await Promise.race([
           mixCtx.resume().catch(() => {}),
           new Promise((res) => setTimeout(res, 1000))
         ]);
       }
-      audioDest = mixCtx.createMediaStreamDestination();
+      // On iOS Safari, if AudioContext remained suspended (gesture lost), do NOT attach a dead audio track
+      // to MediaRecorder because AVAssetWriter emits 0 bytes when an audio track has no samples!
+      if (mixCtx.state === 'running' || !(/iPad|iPhone|iPod/.test(navigator.userAgent))) {
+        audioDest = mixCtx.createMediaStreamDestination();
+      } else {
+        console.warn('iOS AudioContext remained suspended; falling back to video-only MediaRecorder.');
+        audioDest = null;
+      }
 
-      const keepOsc = mixCtx.createOscillator();
-      const keepGain = mixCtx.createGain();
-      keepGain.gain.value = 0.00001;
-      keepOsc.connect(keepGain);
-      keepGain.connect(audioDest);
-      keepOsc.start();
+      if (audioDest) {
+        const keepOsc = mixCtx.createOscillator();
+        const keepGain = mixCtx.createGain();
+        keepGain.gain.value = 0.00001;
+        keepOsc.connect(keepGain);
+        keepGain.connect(audioDest);
+        keepOsc.start();
 
-      songGain = mixCtx.createGain();
-      songGain.gain.value = 0.85;
-      songGain.connect(audioDest);
+        songGain = mixCtx.createGain();
+        songGain.gain.value = 0.85;
+        songGain.connect(audioDest);
 
-      if (musicId) {
-        const rec = await Promise.race([
-          getMediaRecord(musicId),
-          new Promise((res) => setTimeout(() => res(null), 12000))
-        ]);
-        if (rec && rec.blob) {
-          try {
-            const ab = await rec.blob.arrayBuffer();
-            songBuffer = await Promise.race([
-              mixCtx.decodeAudioData(ab.slice(0)),
-              new Promise((_, rej) => setTimeout(() => rej(new Error('song_decode_timeout')), 5000))
-            ]);
-          } catch (decodeErr) {
-            console.warn('decodeAudioData fallback to HTMLAudioElement:', decodeErr);
-            const url = makeBlobUrl(rec.blob);
-            const au = new Audio();
-            au.src = url;
-            au.loop = true;
-            au.preload = 'auto';
-            await new Promise((res) => {
-              const to = setTimeout(res, 2500);
-              au.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
-              au.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
-              try { au.load(); } catch { clearTimeout(to); res(); }
-            });
+        if (musicId) {
+          const rec = await Promise.race([
+            getMediaRecord(musicId),
+            new Promise((res) => setTimeout(() => res(null), 12000))
+          ]);
+          if (rec && rec.blob) {
             try {
-              const elSrc = mixCtx.createMediaElementSource(au);
-              elSrc.connect(songGain);
-              songFallbackEl = au;
-            } catch { /* ignore */ }
+              const ab = await rec.blob.arrayBuffer();
+              songBuffer = await Promise.race([
+                mixCtx.decodeAudioData(ab.slice(0)),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('song_decode_timeout')), 5000))
+              ]);
+            } catch (decodeErr) {
+              console.warn('decodeAudioData fallback to HTMLAudioElement:', decodeErr);
+              const url = makeBlobUrl(rec.blob);
+              const au = new Audio();
+              au.src = url;
+              au.loop = true;
+              au.preload = 'auto';
+              await new Promise((res) => {
+                const to = setTimeout(res, 2500);
+                au.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
+                au.addEventListener('error', () => { clearTimeout(to); res(); }, { once: true });
+                try { au.load(); } catch { clearTimeout(to); res(); }
+              });
+              try {
+                const elSrc = mixCtx.createMediaElementSource(au);
+                elSrc.connect(songGain);
+                songFallbackEl = au;
+              } catch { /* ignore */ }
+            }
           }
         }
       }
@@ -1186,6 +1197,7 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
   };
 
   let stopped = false;
+  let abortedForRetry = false;
   let timerId = null;
   const frameMs = Math.round(1000 / fps);
 
@@ -1193,6 +1205,16 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
     const tick = () => {
       if (stopped) return;
       const nowWall = performance.now();
+      // Early iOS fail-safe: if MediaRecorder produced 0 bytes after 5.5s with an audio track,
+      // abort immediately and auto-retry in safe video-only mode instead of making the user wait 2.5 minutes!
+      if (isIOS && audioDest && !forceVideoOnly && recordedBytes === 0 && (nowWall - recStartedWall > 5500)) {
+        abortedForRetry = true;
+        stopped = true;
+        destroyCurrentVideo();
+        pauseSong();
+        resolveLoop();
+        return;
+      }
       const rawDt = Math.max(0, (nowWall - lastTickWall) / 1000);
       lastTickWall = nowWall;
       // Clamped dt guarantees monotonic smooth progress (never skips a whole month!)
@@ -1433,6 +1455,17 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
   });
 
   if (timerId) clearTimeout(timerId);
+  if (abortedForRetry) {
+    destroyCurrentVideo();
+    try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* ignore */ }
+    try { stream.getTracks().forEach(tr => tr.stop()); } catch { /* ignore */ }
+    if (songFallbackEl) { try { songFallbackEl.pause(); songFallbackEl.src = ''; } catch { /* ignore */ } }
+    if (mixCtx) { try { await mixCtx.close(); } catch { /* ignore */ } }
+    cleanupBlobUrls();
+    console.warn('iOS MediaRecorder emitted 0 bytes with audio track; retrying automatically in video-only mode.');
+    if (onProgress) onProgress(2, 'GÜVENLİ MOD...');
+    return exportRecapVideo(config, onProgress, { ...opts, audioCtx: null, forceVideoOnly: true });
+  }
   const actualDurationMs = Math.max(1000, Math.round(performance.now() - recStartedWall));
   let finalBlob = await finalizeRecorder();
   let finalFormat = isNativeMp4 ? 'mp4' : 'webm';

@@ -174,7 +174,7 @@
     },
     {
       "index": 2,
-      "subtitle": "Bahar geliyor",
+      "subtitle": "Eşref Vaktii",
       "season": "spring",
       "memories": [
         {
@@ -607,7 +607,7 @@
       "enabled": true,
       "trigger": "after",
       "monthIndex": 4,
-      "speaker": "p2",
+      "speaker": "both",
       "text": "Yenge Baranın kafaya 4 kere vur :)"
     },
     {
@@ -656,5 +656,5 @@
       "fileName": "manifest - Toz Pembe  Offici"
     }
   ],
-  "_savedAt": 1797984999384
+  "_savedAt": 1797987403854
 }
