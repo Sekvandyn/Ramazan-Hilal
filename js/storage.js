@@ -118,7 +118,7 @@ async function detectStorageMode() {
       if (info && info.ok && info.mode === 'file') {
         storageMode = 'file';
         fileHasFfmpeg = Boolean(info.hasFfmpeg);
-        const idxRes = await fetch('/api/media-index', { cache: 'no-store' });
+        const idxRes = await fetch(`/api/media-index?v=${Date.now()}`, { cache: 'no-store' });
         if (idxRes.ok) {
           const idx = await idxRes.json();
           if (idx && typeof idx === 'object') fileMediaIndex = idx;
@@ -272,7 +272,7 @@ export async function loadConfig() {
 
   if (storageMode === 'file') {
     try {
-      const res = await fetch('/api/config', { cache: 'no-store' });
+      const res = await fetch(`/api/config?v=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const diskCfg = await res.json();
         return mergeConfig(base, diskCfg);
@@ -304,14 +304,7 @@ export async function loadConfig() {
   }
 
   if (storageMode === 'static' && staticConfigData) {
-    // If the user made local edits without server.py, keep the newer IndexedDB config instead of wiping it on refresh.
-    // When a newer project-data/config.json is deployed (Vercel), visitors always receive the deployed version.
-    const idbCfg = await idbLoadConfigRaw();
-    const diskTs = Number(staticConfigData._savedAt) || 0;
-    const idbTs = Number(idbCfg?._savedAt) || 0;
-    if (idbCfg && idbTs > diskTs) {
-      return mergeConfig(base, idbCfg);
-    }
+    // Always treat project-data/config.json as the single source of truth so stale IndexedDB copies never mask edits!
     return mergeConfig(base, staticConfigData);
   }
 
@@ -324,6 +317,7 @@ export async function saveConfig(config) {
   config._savedAt = Date.now();
   await detectStorageMode();
 
+  let savedToDisk = false;
   if (storageMode === 'file') {
     const res = await fetch('/api/config', {
       method: 'PUT',
@@ -333,9 +327,11 @@ export async function saveConfig(config) {
     if (!res.ok) {
       throw new Error('Ayarlar project-data/config.json dosyasına yazılamadı');
     }
+    savedToDisk = true;
   }
   // Always keep a quiet mirror in IndexedDB for safety
   await idbSaveConfig(config);
+  return { mode: storageMode, savedToDisk };
 }
 
 export async function loadSeenSet() {

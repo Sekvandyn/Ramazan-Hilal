@@ -224,16 +224,20 @@ function getPathColor(x) {
 }
 
 export function renderWorld(ctx, world, state, viewW, viewH, time) {
-  const { camX, camY, zoom, coupleX, coupleY, facing, isWalking, walkPhase, pathDots, config, completedMonths, thumbImages, speechText, speechSpeaker = 'both', teleportBeam, coupleAlpha = 1, coupleScaleX = 1, coupleScaleY = 1, frame, tourMode, activeTourIdx, particles = [] } = state;
+  const { camX, camY, zoom, coupleX, coupleY, facing, isWalking, walkPhase, pathDots, config, completedMonths, thumbImages, speechText, speechSpeaker = 'both', teleportBeam, coupleAlpha = 1, coupleScaleX = 1, coupleScaleY = 1, frame, tourMode, activeTourIdx, particles = [], rockets = [], screenShake = 0, blastFlash = 0 } = state;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#18142a';
   ctx.fillRect(0, 0, viewW, viewH);
 
+  // Brief harmless camera shake on rocket impact
+  const shakeX = screenShake > 0 ? Math.round((Math.random() - 0.5) * screenShake * 14) : 0;
+  const shakeY = screenShake > 0 ? Math.round((Math.random() - 0.5) * screenShake * 14) : 0;
+
   // Camera transform
   ctx.save();
-  ctx.translate(viewW / 2, viewH / 2);
+  ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
   ctx.scale(zoom, zoom);
   ctx.translate(-Math.round(camX), -Math.round(camY));
 
@@ -406,7 +410,7 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
 
-  // World-space particles (footstep snow/dust puffs, sparkles, confetti)
+  // World-space particles (footstep snow/dust puffs, sparkles, rocket flames & rising smoke)
   if (particles.length > 0) {
     for (const pt of particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
@@ -415,6 +419,43 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
       ctx.fillRect(Math.round(pt.x - pt.size / 2), Math.round(pt.y - pt.size / 2), Math.round(pt.size), Math.round(pt.size));
     }
     ctx.globalAlpha = 1;
+  }
+
+  // Incoming Easter-egg pixel rockets flying toward the male character's head
+  if (rockets.length > 0) {
+    for (const rk of rockets) {
+      const ang = Math.atan2(rk.vy, rk.vx);
+      ctx.save();
+      ctx.translate(Math.round(rk.x), Math.round(rk.y));
+      ctx.rotate(ang);
+      // Glowing pixel exhaust flame
+      const flLen = 10 + Math.round((Math.sin(time * 48 + rk.seed) * 0.5 + 0.5) * 8);
+      ctx.fillStyle = '#ff6a1a';
+      ctx.fillRect(-18 - flLen, -5, flLen + 6, 10);
+      ctx.fillStyle = '#ffe14d';
+      ctx.fillRect(-14 - Math.round(flLen * 0.65), -3, Math.round(flLen * 0.75) + 2, 6);
+      // Pixel rocket fins
+      ctx.fillStyle = '#c83434';
+      ctx.fillRect(-12, -9, 7, 5);
+      ctx.fillRect(-12, 4, 7, 5);
+      // Pixel rocket body
+      ctx.fillStyle = '#251e2e';
+      ctx.fillRect(-13, -6, 22, 12);
+      ctx.fillStyle = '#f5f2eb';
+      ctx.fillRect(-11, -4, 18, 8);
+      ctx.fillStyle = '#d9483b';
+      ctx.fillRect(-5, -4, 4, 8);
+      // Rocket nose cone
+      ctx.fillStyle = '#d9483b';
+      ctx.fillRect(7, -4, 5, 8);
+      ctx.fillRect(11, -2, 4, 4);
+      ctx.fillStyle = '#251e2e';
+      ctx.fillRect(14, -1, 2, 2);
+      // Tiny window
+      ctx.fillStyle = '#7ad4ff';
+      ctx.fillRect(1, -2, 4, 4);
+      ctx.restore();
+    }
   }
 
   // Dithered warm lamp light halos drawn softly above props
@@ -514,6 +555,12 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
   }
 
   ctx.restore(); // end camera transform
+
+  // Brief warm impact flash after rocket explosion
+  if (blastFlash > 0.01) {
+    ctx.fillStyle = `rgba(255, 240, 175, ${Math.min(0.62, blastFlash * 0.62)})`;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
 
   // 7. Screen-space atmospheric biome tint & weather (snow, autumn leaves, November rain)
   const inWinter = camX < 1320 || camX > 5280;

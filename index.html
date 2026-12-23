@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Mali:wght@400;500;600;700&family=Patrick+Hand&family=Press+Start+2P&family=Tiny5&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261223" />
 </head>
 <body>
   <div id="app" class="app-root" data-ready="false">
@@ -318,7 +318,12 @@
           <div class="export-bar-wrap">
             <div class="export-bar-fill" id="export-bar-fill"></div>
           </div>
-          <div class="export-hint hand-text">Lütfen bu pencereyi kapatmayın ve başka sekmeye geçmeyin.</div>
+          <div class="export-actions hidden" id="export-actions">
+            <button id="btn-export-share" class="px-btn px-btn-coral px-btn-sm hidden">📤 Galeriye Kaydet / Paylaş</button>
+            <a id="btn-export-download" class="px-btn px-btn-mint px-btn-sm" download="yilimiz-2026-9x16.mp4">⬇ Videoyu İndir</a>
+            <button id="btn-export-close" class="px-btn px-btn-cream px-btn-sm">Kapat</button>
+          </div>
+          <div class="export-hint hand-text" id="export-hint">Lütfen bu pencereyi kapatmayın ve başka sekmeye geçmeyin.</div>
         </div>
       </div>
     </div>
@@ -349,6 +354,7 @@
       <main class="admin-main">
         <header class="admin-header">
           <h2 id="admin-tab-title">Karakterler</h2>
+          <span id="admin-save-status" style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;margin-left:auto;margin-right:10px;white-space:nowrap;"></span>
           <button id="btn-admin-close" class="px-btn px-btn-cream px-btn-icon" aria-label="Kapat">✕</button>
         </header>
         <div class="admin-body" id="admin-body"></div>
@@ -356,6 +362,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=20261223"></script>
 </body>
 </html>

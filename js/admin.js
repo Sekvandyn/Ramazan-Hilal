@@ -98,18 +98,75 @@ export class AdminPanel {
   async close() {
     this.stopPreviewAnim();
     this.overlay.classList.add('hidden');
-    await saveConfig(this.config);
+    await this.flushPersist();
     await this.onChange(this.config);
   }
 
-  async persist() {
-    sortConfigChronologically(this.config);
-    try {
-      await saveConfig(this.config);
-    } catch (err) {
-      console.error('persist error:', err);
-      alert('Değişiklikler diske kaydedilemedi! Lütfen "baslat.bat" penceresinin açık olduğundan emin olun.\n\n' + err.message);
+  schedulePersist(delayMs = 240) {
+    if (this._persistTimer) clearTimeout(this._persistTimer);
+    this._persistTimer = setTimeout(() => {
+      this._persistTimer = null;
+      this.persistNow();
+    }, delayMs);
+  }
+
+  async flushPersist() {
+    if (this._persistTimer) {
+      clearTimeout(this._persistTimer);
+      this._persistTimer = null;
     }
+    await this.persistNow();
+  }
+
+  async persist() {
+    // Immediate save for button actions (add/delete/upload), serialized so writes never overwrite each other
+    await this.flushPersist();
+  }
+
+  updateSaveBadge(text, isOk = true) {
+    let badge = document.getElementById('admin-save-status');
+    if (!badge) {
+      const hdr = this.titleEl?.parentElement;
+      if (hdr) {
+        badge = document.createElement('span');
+        badge.id = 'admin-save-status';
+        badge.style.cssText = 'font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;margin-left:auto;margin-right:10px;white-space:nowrap;';
+        hdr.insertBefore(badge, hdr.lastElementChild);
+      }
+    }
+    if (!badge) return;
+    badge.textContent = text;
+    if (isOk) {
+      badge.style.background = '#e8f8ef';
+      badge.style.color = '#1e6e49';
+      badge.style.border = '1.5px solid #3da374';
+    } else {
+      badge.style.background = '#fff1f0';
+      badge.style.color = '#7a1c1a';
+      badge.style.border = '1.5px solid #d9534f';
+    }
+  }
+
+  async persistNow() {
+    sortConfigChronologically(this.config);
+    const run = async () => {
+      try {
+        const res = await saveConfig(this.config);
+        const ts = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (res && res.savedToDisk) {
+          this.updateSaveBadge(`✓ config.json kaydedildi (${ts})`, true);
+        } else {
+          this.updateSaveBadge('⚠ Diske yazılmadı (baslat.bat kapalı)', false);
+        }
+      } catch (err) {
+        console.error('persist error:', err);
+        this.updateSaveBadge('⛔ Kayıt hatası!', false);
+        alert('Değişiklikler diske kaydedilemedi! Lütfen "baslat.bat" penceresinin açık olduğundan emin olun.\n\n' + err.message);
+      }
+    };
+    // Serialize all saves through a single promise chain so rapid edits always end with the latest state on disk
+    this._persistChain = (this._persistChain || Promise.resolve()).then(run, run);
+    return this._persistChain;
   }
 
   stopPreviewAnim() {
@@ -138,13 +195,45 @@ export class AdminPanel {
     // Always make storage mode crystal clear so edits are never accidentally made without server.py
     const smInfo = getStorageModeInfo();
     if (smInfo.mode !== 'file') {
+      this.updateSaveBadge('⚠ Diske yazılmadı (baslat.bat kapalı)', false);
       const warn = document.createElement('div');
       warn.className = 'adm-card';
-      warn.style.background = '#fff3cd';
-      warn.style.borderColor = '#e0a943';
-      warn.style.padding = '10px 14px';
-      warn.innerHTML = '<p class="adm-note" style="color:#6d4a08;font-weight:600;margin:0;line-height:1.45;">⚠ Canlı sitede (GitHub / Vercel) doğrudan repo dosyaları değiştirilemez. Burada yaptığınız değişiklikler sadece bu tarayıcıda saklanır. Canlı siteyi güncellemek için:<br>1) Bilgisayarda <strong>baslat.bat</strong> ile açıp düzenleyin (<code>project-data/</code> otomatik güncellenir).<br>2) Değişiklikleri GitHub\'a push edin (Vercel otomatik yenilenir).<br><em>İpucu: Şu anki değişiklikleri aktarmak için "Yedekle / Sıfırla → Tam Yedeği İndir" ile indirip baslat.bat üzerinde yükleyebilirsiniz.</em></p>';
+      warn.style.background = '#fff1f0';
+      warn.style.borderColor = '#d9534f';
+      warn.style.padding = '12px 14px';
+      const wp = document.createElement('p');
+      wp.className = 'adm-note';
+      wp.style.color = '#7a1c1a';
+      wp.style.fontWeight = '600';
+      wp.style.margin = '0 0 8px 0';
+      wp.style.lineHeight = '1.45';
+      wp.innerHTML = '⛔ <strong>Şu an DİSKE KAYDEDİLMİYOR!</strong> (<code>server.py</code> / <code>baslat.bat</code> çalışmıyor)<br>Bu pencerede yaptığınız değişiklikler <code>project-data/config.json</code> dosyasına yazılmaz; yenilediğinizde eski hâline döner.<br>Kalıcı kaydetmek için projeyi <strong>baslat.bat</strong> ile açıp <strong>http://localhost:8080</strong> adresinden düzenleyin.';
+      warn.appendChild(wp);
+
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'px-btn px-btn-coral px-btn-sm';
+      dlBtn.textContent = '💾 Güncel config.json İndir (project-data içine at)';
+      dlBtn.addEventListener('click', () => {
+        sortConfigChronologically(this.config);
+        this.config._savedAt = Date.now();
+        const blob = new Blob([JSON.stringify(this.config, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'config.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
+      warn.appendChild(dlBtn);
       this.body.appendChild(warn);
+    } else {
+      this.updateSaveBadge('📁 Klasör Modu Aktif', true);
+      const okBar = document.createElement('div');
+      okBar.style.cssText = 'background:#e8f8ef;border:2px solid #3da374;border-radius:6px;padding:7px 12px;font-size:12px;color:#1e6e49;font-weight:600;margin-bottom:4px;';
+      okBar.textContent = '📁 Klasör Modu Aktif: Tüm değişiklikler doğrudan project-data/config.json ve project-data/media/ dosyalarına yazılıyor.';
+      this.body.appendChild(okBar);
     }
 
     if (this.activeTab === 'characters') this.renderCharacters();
@@ -332,11 +421,11 @@ export class AdminPanel {
       h3.textContent = `${getMonthName(this.config, m.index)} ${this.config.meta.year} — Bölüm ${m.index + 1}`;
       const pills = strip.querySelectorAll('.adm-month-pill');
       if (pills[m.index]) pills[m.index].textContent = `${getMonthShort(this.config, m.index)} (${m.memories.length})`;
-      this.persist();
+      this.schedulePersist();
     }));
     topRow.appendChild(this.makeField('Ay Alt Başlığı', 'text', m.subtitle || '', (val) => {
       m.subtitle = val;
-      this.persist();
+      this.schedulePersist();
     }));
     topRow.appendChild(this.makeSelect(
       'Varsayılan Çoklu Anı Görünümü',
@@ -946,7 +1035,7 @@ export class AdminPanel {
 
       card.appendChild(this.makeTextarea('Konuşma Balonu Yazısı (İsterseniz alt satır için Enter)', b.text || '', (v) => {
         b.text = v;
-        this.persist();
+        this.schedulePersist();
       }));
 
       this.body.appendChild(card);

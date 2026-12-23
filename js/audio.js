@@ -671,6 +671,22 @@ class AudioEngine {
     this.toneSweep(360, 1450, 0.34, 'sine', 0.022);
   }
 
+  playRocketWhoosh() {
+    // Classic whistling incoming rocket falling toward target
+    this.noiseBurst(0.55, 1100, 'bandpass', 0.05, 1.1);
+    this.toneSweep(1280, 220, 0.62, 'sawtooth', 0.032, true);
+    this.toneSweep(960, 180, 0.6, 'triangle', 0.04, true);
+  }
+
+  playRocketBoom() {
+    // Punchy retro pixel explosion boom + crackling debris tail
+    this.toneSweep(160, 38, 0.45, 'sawtooth', 0.14);
+    this.toneSweep(110, 28, 0.52, 'triangle', 0.15);
+    this.noiseBurst(0.55, 520, 'lowpass', 0.16, 0.6);
+    setTimeout(() => this.noiseBurst(0.42, 950, 'bandpass', 0.07, 0.8), 90);
+    setTimeout(() => this.noiseBurst(0.35, 1800, 'highpass', 0.04, 0.9), 180);
+  }
+
   playFirework() {
     this.noiseBurst(0.28, 1200 + Math.random() * 900, 'bandpass', 0.068, 0.7);
     this.toneSweep(580 + Math.random() * 280, 180, 0.22, 'triangle', 0.032, true);

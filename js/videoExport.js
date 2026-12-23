@@ -981,8 +981,42 @@ export async function exportRecapVideo(config, onProgress) {
   recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
   const done = new Promise((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
+    };
+    recorder.onstop = finish;
+    recorder.onerror = () => finish();
   });
+
+  const finalizeRecorder = async () => {
+    if (onProgress) onProgress(99, 'SONLANDIRILIYOR...');
+    try {
+      if (recorder.state === 'recording' && typeof recorder.requestData === 'function') {
+        recorder.requestData();
+      }
+    } catch { /* ignore */ }
+    try {
+      if (recorder.state !== 'inactive') {
+        recorder.stop();
+      }
+    } catch { /* ignore */ }
+    // Give iOS Safari a brief moment to flush final chunks, then stop tracks & cap wait at 6s so 99% can NEVER hang!
+    setTimeout(() => {
+      try { stream.getTracks().forEach(tr => tr.stop()); } catch { /* ignore */ }
+    }, 350);
+
+    const blob = await Promise.race([
+      done,
+      new Promise((resolve) => setTimeout(() => {
+        resolve(new Blob(chunks, { type: isNativeMp4 ? 'video/mp4' : (supportedMime || 'video/webm') }));
+      }, 6000))
+    ]);
+    try { stream.getTracks().forEach(tr => tr.stop()); } catch { /* ignore */ }
+    return blob;
+  };
 
   // Start WITHOUT timeslice so container header & duration stay intact
   recorder.start();
@@ -1353,7 +1387,6 @@ export async function exportRecapVideo(config, onProgress) {
         stopped = true;
         destroyCurrentVideo();
         pauseSong();
-        try { recorder.stop(); } catch { /* ignore */ }
         resolveLoop();
       } else {
         timerId = setTimeout(tick, frameMs);
@@ -1364,7 +1397,7 @@ export async function exportRecapVideo(config, onProgress) {
 
   if (timerId) clearTimeout(timerId);
   const actualDurationMs = Math.max(1000, Math.round(performance.now() - recStartedWall));
-  let finalBlob = await done;
+  let finalBlob = await finalizeRecorder();
   let finalFormat = isNativeMp4 ? 'mp4' : 'webm';
   destroyCurrentVideo();
   if (songFallbackEl) {
@@ -1386,14 +1419,26 @@ export async function exportRecapVideo(config, onProgress) {
     } catch { /* keep fixed WebM */ }
   }
 
+  const fileName = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
   if (onProgress) onProgress(100, 'HAZIR');
-  const url = URL.createObjectURL(finalBlob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `yilimiz-${config.meta.year}-9x16.${finalFormat}`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 6000);
-  return { ok: true, format: finalFormat };
+
+  if (!finalBlob || finalBlob.size === 0) {
+    throw new Error('Videodan veri alınamadı (boş dosya).');
+  }
+
+  // On non-iOS browsers trigger automatic download right away;
+  // iOS Safari blocks synthetic a.click() after long async work, so the overlay buttons handle it cleanly with a real tap!
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isIOS) {
+    const url = URL.createObjectURL(finalBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  return { ok: true, format: finalFormat, blob: finalBlob, fileName, isIOS };
 }

@@ -79,6 +79,11 @@ export class YilimizGame {
     this.coupleScaleX = 1;
     this.coupleScaleY = 1;
     this.particles = [];
+    this.rockets = [];
+    this.p1HeadClicks = 0;
+    this.p1ClickTimer = null;
+    this.screenShake = 0;
+    this.blastFlash = 0;
     this.currentAudioMonth = -1;
     this.currentTrackKey = '';
     this.lastAudioSyncTime = 0;
@@ -820,6 +825,29 @@ export class YilimizGame {
     const wy = (sy - this.viewH / 2) / this.zoom + this.camY;
     const clampedX = Math.max(180, Math.min(this.world.finalX - 24, wx));
 
+    // Fun harmless Easter egg: clicking the gift-giver (male / 1st character) head 4 times launches a rocket!
+    const p1Pos = this.getCharacterWorldPos(0);
+    if (
+      this.coupleAlpha > 0.5 &&
+      Math.abs(wx - p1Pos.x) <= 22 &&
+      wy >= p1Pos.y - 68 &&
+      wy <= p1Pos.y - 18
+    ) {
+      this.p1HeadClicks++;
+      if (this.p1ClickTimer) clearTimeout(this.p1ClickTimer);
+      this.p1ClickTimer = setTimeout(() => { this.p1HeadClicks = 0; }, 2200);
+      // Tiny subtle tap sparkle so the user knows the click registered
+      this.spawnSparkleBurst(p1Pos.x, p1Pos.y - 46, ['#ffe27a', '#ff9eb5'], 5);
+      audio.playTick(540 + this.p1HeadClicks * 90);
+      if (this.p1HeadClicks >= 4) {
+        this.p1HeadClicks = 0;
+        clearTimeout(this.p1ClickTimer);
+        this.p1ClickTimer = null;
+        this.launchRocketAtP1();
+      }
+      return;
+    }
+
     // Only open final gift when clicking directly ON the gift box sprite while nearby
     if (
       Math.abs(wx - this.world.finalX) <= 42 &&
@@ -846,6 +874,80 @@ export class YilimizGame {
     }
 
     this.walkTo(clampedX);
+  }
+
+  getCharacterWorldPos(charIdx = 0) {
+    const gap = 25;
+    if (charIdx === 0) {
+      return this.facing >= 0
+        ? { x: this.coupleX - this.facing * gap, y: this.coupleY - 2 }
+        : { x: this.coupleX + this.facing * (gap * 0.65), y: this.coupleY + 3 };
+    }
+    return this.facing >= 0
+      ? { x: this.coupleX + this.facing * (gap * 0.65), y: this.coupleY + 3 }
+      : { x: this.coupleX - this.facing * gap, y: this.coupleY - 2 };
+  }
+
+  launchRocketAtP1() {
+    const p1 = this.getCharacterWorldPos(0);
+    const tx = p1.x;
+    const ty = p1.y - 36;
+    const fromRight = this.facing >= 0 ? Math.random() < 0.72 : Math.random() < 0.28;
+    const startX = tx + (fromRight ? 340 : -340);
+    const startY = ty - 260;
+    const dur = 0.68;
+    this.rockets.push({
+      x: startX,
+      y: startY,
+      tx,
+      ty,
+      vx: (tx - startX) / dur,
+      vy: (ty - startY) / dur,
+      life: dur,
+      trailTick: 0,
+      seed: Math.random() * 10
+    });
+    audio.playRocketWhoosh();
+  }
+
+  triggerRocketExplosion(x, y) {
+    audio.playRocketBoom();
+    this.screenShake = 1.0;
+    this.blastFlash = 0.85;
+
+    // Bright pixel fireball core & flying flame sparks
+    const flameColors = ['#ffffff', '#fff380', '#ffb830', '#ff6a1a', '#e63922'];
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 28 + Math.random() * 145;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 42,
+        life: 0.35 + Math.random() * 0.45,
+        maxLife: 0.8,
+        size: 5 + Math.random() * 8,
+        color: flameColors[i % flameColors.length],
+        gravity: 110
+      });
+    }
+
+    // Thick billowing rising pixel smoke clouds (dissipate cleanly back to normal)
+    const smokeColors = ['#3d3847', '#5a5566', '#7e788c', '#a9a3b5'];
+    for (let i = 0; i < 32; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 52,
+        vy: -48 - Math.random() * 78,
+        life: 0.9 + Math.random() * 1.15,
+        maxLife: 2.05,
+        size: 9 + Math.random() * 13,
+        color: smokeColors[i % smokeColors.length],
+        gravity: -28
+      });
+    }
   }
 
   walkTo(x) {
@@ -2221,13 +2323,24 @@ export class YilimizGame {
     btn.disabled = true;
     btn.textContent = 'HAZIRLANIYOR... %1';
     const overlay = document.getElementById('export-overlay');
+    const titleEl = overlay?.querySelector('.export-title');
     const statusEl = document.getElementById('export-status');
     const barEl = document.getElementById('export-bar-fill');
+    const actionsEl = document.getElementById('export-actions');
+    const shareBtn = document.getElementById('btn-export-share');
+    const dlLink = document.getElementById('btn-export-download');
+    const closeBtn = document.getElementById('btn-export-close');
+    const hintEl = document.getElementById('export-hint');
+
     if (overlay) overlay.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = 'VİDEO HAZIRLANIYOR';
     if (statusEl) statusEl.textContent = 'Hazırlanıyor...';
     if (barEl) barEl.style.width = '1%';
+    if (actionsEl) actionsEl.classList.add('hidden');
+    if (hintEl) hintEl.textContent = 'Lütfen bu pencereyi kapatmayın ve başka sekmeye geçmeyin.';
 
     audio.setExportPaused(true);
+    let readyBlobUrl = null;
     try {
       const result = await exportRecapVideo(this.config, (pct, phaseLabel) => {
         const prefix = phaseLabel || 'KAYDEDİLİYOR...';
@@ -2237,14 +2350,60 @@ export class YilimizGame {
       });
       audio.setExportPaused(false);
       audio.playSuccess();
+
       const fmt = result && result.format ? result.format.toUpperCase() : 'MP4';
-      this.showToast(fmt === 'MP4' ? 'Video (.mp4) kaydedildi!' : 'Video (.webm) kaydedildi — MP4 için FFmpeg eklenebilir');
+      const fileName = result?.fileName || `yilimiz-${this.config.meta.year}-9x16.${fmt.toLowerCase()}`;
+      const sizeMB = result?.blob ? (result.blob.size / (1024 * 1024)).toFixed(1) : '';
+
+      if (result?.blob && overlay && actionsEl && dlLink && closeBtn) {
+        readyBlobUrl = URL.createObjectURL(result.blob);
+        dlLink.href = readyBlobUrl;
+        dlLink.download = fileName;
+        dlLink.textContent = `⬇ Videoyu İndir (${sizeMB ? sizeMB + ' MB' : fmt})`;
+
+        // Show native iOS/Android Share button so user can tap "Save Video" straight into Photos!
+        const fileObj = typeof File === 'function'
+          ? new File([result.blob], fileName, { type: result.blob.type || 'video/mp4' })
+          : null;
+        const canShareFile = Boolean(fileObj && navigator.canShare && navigator.canShare({ files: [fileObj] }));
+        if (shareBtn) {
+          shareBtn.classList.toggle('hidden', !canShareFile);
+          shareBtn.onclick = async () => {
+            try {
+              await navigator.share({ files: [fileObj], title: fileName });
+            } catch { /* user cancelled */ }
+          };
+        }
+
+        if (titleEl) titleEl.textContent = 'VİDEO HAZIR ♥';
+        if (statusEl) {
+          statusEl.textContent = result.isIOS
+            ? `Hazır (${fmt}${sizeMB ? `, ${sizeMB} MB` : ''}). Kaydetmek için aşağıdaki butona dokun.`
+            : `Video (${fmt}${sizeMB ? `, ${sizeMB} MB` : ''}) indirildi!`;
+        }
+        if (hintEl) hintEl.textContent = result.isIOS ? 'iPhone\'da "Galeriye Kaydet / Paylaş" ile doğrudan Fotoğraflar\'a kaydedebilirsin.' : 'Tekrar indirmek istersen aşağıdaki butonu kullanabilirsin.';
+        if (barEl) barEl.style.width = '100%';
+        actionsEl.classList.remove('hidden');
+
+        closeBtn.onclick = () => {
+          overlay.classList.add('hidden');
+          actionsEl.classList.add('hidden');
+          if (readyBlobUrl) {
+            setTimeout(() => URL.revokeObjectURL(readyBlobUrl), 2000);
+            readyBlobUrl = null;
+          }
+        };
+      } else {
+        if (overlay) overlay.classList.add('hidden');
+      }
+
+      this.showToast(result?.isIOS ? 'Video hazır! Kaydet butonuna dokun.' : (fmt === 'MP4' ? 'Video (.mp4) kaydedildi!' : 'Video (.webm) kaydedildi'));
     } catch (err) {
       console.error(err);
       audio.setExportPaused(false);
+      if (overlay) overlay.classList.add('hidden');
       this.showToast('Video oluşturulamadı');
     } finally {
-      if (overlay) overlay.classList.add('hidden');
       btn.disabled = false;
       btn.textContent = '🎬 VİDEOMUZU KAYDET';
     }
@@ -2309,6 +2468,42 @@ export class YilimizGame {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.vy += (p.gravity || 0) * dt;
+    }
+
+    // Update harmless Easter-egg rockets
+    if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 2.8);
+    if (this.blastFlash > 0) this.blastFlash = Math.max(0, this.blastFlash - dt * 3.4);
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const rk = this.rockets[i];
+      // Track the character live so even if he walks, the rocket still hits him!
+      const p1 = this.getCharacterWorldPos(0);
+      rk.tx = p1.x;
+      rk.ty = p1.y - 36;
+      const remain = Math.max(0.016, rk.life);
+      rk.vx = (rk.tx - rk.x) / remain;
+      rk.vy = (rk.ty - rk.y) / remain;
+      rk.x += rk.vx * dt;
+      rk.y += rk.vy * dt;
+      rk.life -= dt;
+      rk.trailTick -= dt;
+      if (rk.trailTick <= 0) {
+        rk.trailTick = 0.024;
+        this.particles.push({
+          x: rk.x + (Math.random() - 0.5) * 6,
+          y: rk.y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -18 - Math.random() * 14,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          size: 5 + Math.random() * 5,
+          color: Math.random() < 0.45 ? '#ffaa33' : '#b8b2c4',
+          gravity: -18
+        });
+      }
+      if (rk.life <= 0) {
+        this.triggerRocketExplosion(rk.tx, rk.ty);
+        this.rockets.splice(i, 1);
+      }
     }
 
     if (this.teleportSeq) {
@@ -2521,7 +2716,10 @@ export class YilimizGame {
       frame: this.frame,
       tourMode: this.tourMode,
       activeTourIdx: this.activeTourIdx,
-      particles: this.particles
+      particles: this.particles,
+      rockets: this.rockets,
+      screenShake: this.screenShake,
+      blastFlash: this.blastFlash
     }, this.viewW, this.viewH, this.time);
   }
 }

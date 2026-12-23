@@ -133,12 +133,23 @@ def read_media_index() -> dict:
 
 
 def write_json_atomic(path: str, data):
+    import time
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp_path, path)
+        last_err = None
+        for _ in range(5):
+            try:
+                os.replace(tmp_path, path)
+                last_err = None
+                break
+            except PermissionError as err:
+                last_err = err
+                time.sleep(0.08)
+        if last_err is not None:
+            raise last_err
     finally:
         if os.path.exists(tmp_path):
             try:
@@ -386,7 +397,10 @@ class YilimizHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(file_size))
-        self.send_header("Cache-Control", "no-cache")
+        if ext in (".html", ".js", ".mjs", ".css", ".json"):
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        else:
+            self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         with open(target, "rb") as f:
             while True:
@@ -408,6 +422,8 @@ class YilimizHandler(SimpleHTTPRequestHandler):
                 cfg = json.loads(body.decode("utf-8"))
                 with LOCK:
                     write_json_atomic(CONFIG_PATH, cfg)
+                sys.stdout.write(f"[server] project-data/config.json KAYDEDILDI ({len(body)} byte)\n")
+                sys.stdout.flush()
                 self.send_json({"ok": True, "path": "project-data/config.json"})
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)}, status=HTTPStatus.BAD_REQUEST)

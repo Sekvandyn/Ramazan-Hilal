@@ -579,10 +579,42 @@
       "text": "Kim yapacak tabi ki seko yaptı "
     },
     {
+      "id": "sb-mxzdksli-iso90",
+      "enabled": true,
+      "trigger": "arrive",
+      "monthIndex": 3,
+      "speaker": "p2",
+      "text": "Dişim ağrıyorr!!!! Duktur yok mu dukturrrr lülülülü"
+    },
+    {
+      "id": "sb-mxzdlw2k-1ru4k",
+      "enabled": true,
+      "trigger": "after",
+      "monthIndex": 3,
+      "speaker": "p1",
+      "text": "Diva Doktorlar Diş Çekmez"
+    },
+    {
+      "id": "sb-mxzdoqo1-v963w",
+      "enabled": true,
+      "trigger": "before",
+      "monthIndex": 4,
+      "speaker": "p2",
+      "text": "İki Gözüm (Seko) Hele Aydınlat şuraları"
+    },
+    {
+      "id": "sb-mxzds1av-gt8yh",
+      "enabled": true,
+      "trigger": "after",
+      "monthIndex": 4,
+      "speaker": "p2",
+      "text": "Yenge Baranın kafaya 4 kere vur :)"
+    },
+    {
       "id": "sb-2",
       "enabled": true,
       "trigger": "between",
-      "monthIndex": 4,
+      "monthIndex": 5,
       "speaker": "p1",
       "text": "Deniz kokusu gelmeye başladı!"
     },
@@ -590,7 +622,7 @@
       "id": "sb-mxxjiqp5-fkb7k",
       "enabled": true,
       "trigger": "arrive",
-      "monthIndex": 5,
+      "monthIndex": 6,
       "speaker": "p2",
       "text": "Pardon Deniz Kimmm??"
     }
@@ -623,5 +655,6 @@
       "mediaId": "trk-audio-mxz1du4v-qsrg4",
       "fileName": "manifest - Toz Pembe  Offici"
     }
-  ]
+  ],
+  "_savedAt": 1797984999384
 }
