@@ -42,6 +42,7 @@ const ACCESSORIES = [
   ['glasses', 'Gözlük'],
   ['beanie', 'Bere'],
   ['cap', 'Şapka'],
+  ['captain', 'Kaptan Şapkası'],
   ['bow', 'Kurdele'],
   ['crown', 'Taç'],
   ['scarf', 'Atkı'],
@@ -446,6 +447,51 @@ export class AdminPanel {
     ));
     headerCard.appendChild(topRow);
 
+    // Special month toggle & poem editor
+    const specialRow = document.createElement('div');
+    specialRow.className = 'adm-special-row';
+    specialRow.style.marginTop = '10px';
+    specialRow.style.padding = '10px 12px';
+    specialRow.style.borderRadius = '8px';
+    specialRow.style.background = m.isSpecial ? 'rgba(255, 224, 130, 0.16)' : 'rgba(255, 255, 255, 0.04)';
+    specialRow.style.border = m.isSpecial ? '1px solid rgba(255, 210, 90, 0.55)' : '1px solid rgba(255, 255, 255, 0.1)';
+
+    const specialLabel = document.createElement('label');
+    specialLabel.style.display = 'flex';
+    specialLabel.style.alignItems = 'center';
+    specialLabel.style.gap = '8px';
+    specialLabel.style.cursor = 'pointer';
+    specialLabel.style.fontWeight = '600';
+    const specialCb = document.createElement('input');
+    specialCb.type = 'checkbox';
+    specialCb.checked = !!m.isSpecial;
+    specialCb.addEventListener('change', () => {
+      m.isSpecial = specialCb.checked;
+      this.persist();
+      this.renderTab();
+    });
+    const specialSpan = document.createElement('span');
+    specialSpan.textContent = '✨ Özel Ay Olarak İşaretle (Haritada ışık saçar, anı kutuları hediye kutusu olur, şiir eklenebilir)';
+    specialLabel.appendChild(specialCb);
+    specialLabel.appendChild(specialSpan);
+    specialRow.appendChild(specialLabel);
+
+    if (m.isSpecial) {
+      const poemWrap = document.createElement('div');
+      poemWrap.style.marginTop = '10px';
+      poemWrap.appendChild(this.makeField(
+        'Özel Ay Şiiri (Sadece şiir yazılıp fotoğraf/video eklenmezse takvim yerine şiir gözükür)',
+        'textarea',
+        m.poem || '',
+        (val) => {
+          m.poem = val;
+          this.schedulePersist();
+        }
+      ));
+      specialRow.appendChild(poemWrap);
+    }
+    headerCard.appendChild(specialRow);
+
     const addBar = document.createElement('div');
     addBar.className = 'adm-actions-inline';
     const addBtn = document.createElement('button');
@@ -532,7 +578,18 @@ export class AdminPanel {
 
       const thumb = document.createElement('div');
       thumb.className = 'adm-mem-thumb';
-      if (mem.mediaId && mem.type === 'video') {
+      if (mem.type === 'poem') {
+        thumb.style.background = 'linear-gradient(180deg,#fffdf4,#ffefc2)';
+        thumb.style.color = '#3b2c2e';
+        thumb.style.padding = '10px';
+        thumb.style.textAlign = 'center';
+        thumb.style.whiteSpace = 'pre-wrap';
+        thumb.style.fontSize = '12px';
+        thumb.style.border = '2px solid #c99223';
+        thumb.textContent = mem.poem && mem.poem.trim()
+          ? `📜 ${mem.poem.trim().slice(0, 72)}${mem.poem.trim().length > 72 ? '…' : ''}`
+          : '📜 Şiir Anısı (Metin yazılmadı)';
+      } else if (mem.mediaId && mem.type === 'video') {
         const v = document.createElement('video');
         v.muted = true; v.controls = true;
         getMediaUrl(mem.mediaId).then(u => { if (u) v.src = u; });
@@ -555,40 +612,42 @@ export class AdminPanel {
       }
       card.appendChild(thumb);
 
-      // Upload & Remove actions
+      // Upload & Remove actions (hidden for poem type)
       const act = document.createElement('div');
       act.className = 'adm-actions-inline';
-      const up = document.createElement('label');
-      up.className = 'adm-upload-btn';
-      up.textContent = mem.type === 'video' ? '🎬 Video Yükle' : '📷 Fotoğraf Yükle';
-      const finp = document.createElement('input');
-      finp.type = 'file';
-      finp.accept = mem.type === 'video' ? 'video/*' : 'image/*';
-      finp.addEventListener('change', async () => {
-        const file = finp.files?.[0];
-        if (!file) return;
-        const id = mem.mediaId || makeId('media');
-        await putMediaBlob(id, file, file.type, file.name);
-        mem.mediaId = id;
-        if (file.type.startsWith('video/')) mem.type = 'video';
-        else mem.type = 'photo';
-        await this.persist();
-        this.renderTab();
-      });
-      up.appendChild(finp);
-      act.appendChild(up);
-
-      if (mem.mediaId) {
-        const clr = document.createElement('button');
-        clr.className = 'adm-btn-secondary';
-        clr.textContent = 'Kaldır';
-        clr.addEventListener('click', async () => {
-          await deleteMedia(mem.mediaId);
-          mem.mediaId = null;
+      if (mem.type !== 'poem') {
+        const up = document.createElement('label');
+        up.className = 'adm-upload-btn';
+        up.textContent = mem.type === 'video' ? '🎬 Video Yükle' : '📷 Fotoğraf Yükle';
+        const finp = document.createElement('input');
+        finp.type = 'file';
+        finp.accept = mem.type === 'video' ? 'video/*' : 'image/*';
+        finp.addEventListener('change', async () => {
+          const file = finp.files?.[0];
+          if (!file) return;
+          const id = mem.mediaId || makeId('media');
+          await putMediaBlob(id, file, file.type, file.name);
+          mem.mediaId = id;
+          if (file.type.startsWith('video/')) mem.type = 'video';
+          else mem.type = 'photo';
           await this.persist();
           this.renderTab();
         });
-        act.appendChild(clr);
+        up.appendChild(finp);
+        act.appendChild(up);
+
+        if (mem.mediaId) {
+          const clr = document.createElement('button');
+          clr.className = 'adm-btn-secondary';
+          clr.textContent = 'Kaldır';
+          clr.addEventListener('click', async () => {
+            await deleteMedia(mem.mediaId);
+            mem.mediaId = null;
+            await this.persist();
+            this.renderTab();
+          });
+          act.appendChild(clr);
+        }
       }
 
       const dupDayBtn = document.createElement('button');
@@ -628,7 +687,7 @@ export class AdminPanel {
         mem.day = val;
         this.persist();
       }));
-      r.appendChild(this.makeSelect('Tür', [['photo', 'Fotoğraf'], ['video', 'Video']], mem.type, (val) => {
+      r.appendChild(this.makeSelect('Tür', [['photo', 'Fotoğraf'], ['video', 'Video'], ['poem', 'Şiir']], mem.type, (val) => {
         mem.type = val;
         this.persist();
         this.renderTab();
@@ -640,11 +699,40 @@ export class AdminPanel {
       }));
       card.appendChild(r);
 
-      // Caption
-      card.appendChild(this.makeTextarea('Anı Notu / Açıklama', mem.caption || '', (val) => {
-        mem.caption = val;
+      // Special day checkbox (gift box look on calendar even in normal months!)
+      const spDayLabel = document.createElement('label');
+      spDayLabel.style.display = 'flex';
+      spDayLabel.style.alignItems = 'center';
+      spDayLabel.style.gap = '8px';
+      spDayLabel.style.margin = '6px 0';
+      spDayLabel.style.cursor = 'pointer';
+      spDayLabel.style.fontSize = '13px';
+      spDayLabel.style.fontWeight = '600';
+      const spDayCb = document.createElement('input');
+      spDayCb.type = 'checkbox';
+      spDayCb.checked = !!mem.isSpecialDay;
+      spDayCb.addEventListener('change', () => {
+        mem.isSpecialDay = spDayCb.checked;
         this.persist();
-      }));
+      });
+      const spDayTxt = document.createElement('span');
+      spDayTxt.textContent = '🎁 Özel Gün (Takvimde sürpriz hediye kutusu gibi görünür)';
+      spDayLabel.appendChild(spDayCb);
+      spDayLabel.appendChild(spDayTxt);
+      card.appendChild(spDayLabel);
+
+      if (mem.type === 'poem') {
+        card.appendChild(this.makeTextarea('📜 Şiir Metni', mem.poem || '', (val) => {
+          mem.poem = val;
+          this.schedulePersist();
+        }));
+      } else {
+        // Caption (hidden for poems)
+        card.appendChild(this.makeTextarea('Anı Notu / Açıklama', mem.caption || '', (val) => {
+          mem.caption = val;
+          this.persist();
+        }));
+      }
 
       list.appendChild(card);
     });

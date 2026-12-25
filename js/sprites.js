@@ -129,34 +129,63 @@ export function drawCharacter(ctx, char, opts = {}) {
   const pantsHi = darken(pants, -0.16);
   const shoeHi = darken(shoes, -0.28);
 
-  // Back long hair layers (drawn behind body) with layered shading & walking sway
+  // Back long hair layers (drawn behind body) with rich layered shading, stray strands & walking sway
+  const hairDeep = darken(hair, 0.44);
+  const hairSpec = darken(hair, -0.48);
   if (style === 'long') {
-    hp(1 - hairSway, 6.5, 4.5, 12.5, outline);
-    hp(1.5 - hairSway, 7, 3.5, 11.5, hairShade);
-    hp(2 - hairSway, 9.5, 2.5, 8, hair);
-    hp(2.5 - hairSway, 11, 1, 5, hairHi);
-    // Wavy tapered tips
-    hp(1.5 - hairSway, 18.5, 1.5, 1, outline);
-    hp(3 - hairSway, 18, 2, 1, outline);
+    hp(0.5 - hairSway, 6.2, 5.2, 13.0, outline);
+    hp(1.0 - hairSway, 6.8, 4.2, 12.0, hairDeep);
+    hp(1.5 - hairSway, 7.2, 3.4, 11.2, hairShade);
+    hp(2.0 - hairSway, 8.8, 2.6, 8.8, hair);
+    hp(2.4 - hairSway, 10.2, 1.2, 6.2, hairHi);
+    hp(2.6 - hairSway, 11.5, 0.6, 3.0, hairSpec);
+    // Individual strand grooves
+    hp(1.8 - hairSway, 12.0, 0.5, 5.8, hairDeep);
+    hp(3.4 - hairSway, 11.0, 0.5, 6.2, hairDeep);
+    // Layered tapered tips
+    hp(1.0 - hairSway, 18.6, 1.4, 1.2, outline);
+    hp(2.6 - hairSway, 18.2, 2.2, 1.3, outline);
+    hp(1.5 - hairSway, 18.2, 0.8, 0.8, hairShade);
+    hp(3.2 - hairSway, 17.8, 0.9, 0.8, hair);
   } else if (style === 'ponytail') {
-    hp(0 - hairSway, 6, 3.5, 8.5, outline);
-    hp(0.5 - hairSway, 6.5, 2.5, 7, hairShade);
-    hp(1 - hairSway, 7.5, 1.5, 4.5, hair);
-    hp(1.5 - hairSway, 8.5, 0.5, 2, hairHi);
-    // Hair tie ribbon
-    hp(2, 5, 2, 2, outline);
-    hp(2.5, 5.5, 1, 1, accCol);
+    hp(-0.8 - hairSway, 5.8, 4.4, 9.2, outline);
+    hp(-0.2 - hairSway, 6.2, 3.4, 8.2, hairDeep);
+    hp(0.2 - hairSway, 6.6, 2.8, 7.2, hairShade);
+    hp(0.7 - hairSway, 7.2, 2.0, 5.6, hair);
+    hp(1.1 - hairSway, 8.0, 1.0, 3.6, hairHi);
+    hp(1.3 - hairSway, 8.8, 0.5, 1.6, hairSpec);
+    // Tapered bouncing ponytail tail wisps
+    hp(-0.5 - hairSway, 14.0, 1.4, 1.4, outline);
+    hp(0.0 - hairSway, 13.8, 0.8, 1.0, hairShade);
+    hp(1.2 - hairSway, 14.4, 1.2, 1.0, outline);
+    // Detailed ribbon hair tie with trailing bow ends
+    hp(1.8, 4.8, 2.6, 2.2, outline);
+    hp(2.2, 5.2, 1.8, 1.4, accCol);
+    hp(2.4, 5.3, 0.7, 0.6, darken(accCol, -0.32));
+    hp(1.0 - hairSway * 0.5, 6.4, 1.0, 2.2, darken(accCol, 0.2));
+    hp(0.4 - hairSway * 0.5, 7.0, 0.7, 1.8, accCol);
   } else if (style === 'wavy') {
-    hp(0.5 - hairSway, 8, 4.5, 9.5, outline);
-    hp(1 - hairSway, 8.5, 3.5, 8.5, hairShade);
-    hp(1.5 - hairSway, 10, 2, 6, hair);
-    hp(2 - hairSway, 11.5, 1, 3.5, hairHi);
-    hp(1 - hairSway, 13.5, 0.5, 2, hair);
+    hp(0.2 - hairSway, 7.6, 5.0, 10.6, outline);
+    hp(0.7 - hairSway, 8.0, 4.0, 9.6, hairDeep);
+    hp(1.0 - hairSway, 8.4, 3.4, 8.8, hairShade);
+    hp(1.5 - hairSway, 9.6, 2.4, 6.6, hair);
+    // Distinct S-wave ridges
+    hp(0.4 - hairSway, 10.2, 1.2, 2.2, hair);
+    hp(1.6 - hairSway, 12.6, 1.6, 2.4, hairHi);
+    hp(0.6 - hairSway, 14.4, 1.3, 2.2, hairShade);
+    hp(2.1 - hairSway, 11.2, 0.8, 1.6, hairSpec);
+    hp(1.5 - hairSway, 15.8, 0.8, 1.4, hairHi);
+    hp(1.0 - hairSway, 17.6, 1.4, 1.0, outline);
+    hp(2.8 - hairSway, 17.2, 1.5, 1.0, outline);
   } else if (style === 'bob') {
-    hp(1, 7, 4, 8, outline);
-    hp(1.5, 7.5, 3, 7, hairShade);
-    hp(2, 8.5, 2, 5, hair);
-    hp(2.5, 9.5, 0.5, 2.5, hairHi);
+    hp(0.8, 6.8, 4.4, 8.4, outline);
+    hp(1.2, 7.2, 3.6, 7.6, hairDeep);
+    hp(1.6, 7.6, 3.0, 6.8, hairShade);
+    hp(2.0, 8.4, 2.2, 5.2, hair);
+    hp(2.4, 9.2, 0.8, 3.2, hairHi);
+    hp(2.6, 9.8, 0.4, 1.4, hairSpec);
+    // Curved tucked-in lower edge
+    hp(1.8, 14.4, 2.6, 1.0, hairDeep);
   }
 
   // Back arm (subtle depth)
@@ -165,7 +194,7 @@ export function drawCharacter(ctx, char, opts = {}) {
   hp(12 + backArmShift, 13.5, 1, 3, topShade);
   hp(12 + backArmShift, 16.5, 1, 1, skinShade);
 
-  // Legs + Detailed Shoes (cuffs, soles, toe highlights)
+  // Legs + Detailed Shoes (cuffs, stitching, laces, midsole & soles)
   // Back leg
   hp(4 - stride, 18, 4, 4, outline);
   hp(4.5 - stride, 18.5, 3, 2.5, pantsShade);
@@ -174,44 +203,60 @@ export function drawCharacter(ctx, char, opts = {}) {
   hp(4 - stride, 21, 5, 3, outline);
   hp(4.5 - stride, 21.5, 4, 1.5, shoes);
   hp(5 - stride, 21.5, 2, 0.5, shoeHi); // toe highlight
+  hp(5.5 - stride, 22.0, 1.5, 0.4, '#d8d0e0'); // lace bar
   hp(4.5 - stride, 23, 4, 0.5, '#d9d3df'); // sneaker sole
 
   // Front leg
   hp(8 + stride, 18, 4, 4, outline);
   hp(8.5 + stride, 18.5, 3, 2.5, pants);
   hp(9.5 + stride, 18.5, 1.5, 2, pantsHi);
+  hp(9.0 + stride, 19.2, 0.5, 1.3, pantsShade); // subtle leg crease
   hp(8.5 + stride, 20.5, 3, 0.5, '#2b2434'); // cuff
   hp(8 + stride, 21, 5, 3, outline);
   hp(8.5 + stride, 21.5, 4, 1.5, shoes);
   hp(9.5 + stride, 21.5, 2, 0.5, shoeHi); // toe highlight
   hp(10 + stride, 21.5, 0.5, 0.5, '#f2edf7'); // lace glint
+  hp(10.8 + stride, 21.8, 0.5, 0.4, '#f2edf7'); // lower lace
   hp(8.5 + stride, 23, 4, 0.5, '#ebe6f0'); // sneaker sole
+  hp(8.5 + stride, 22.6, 4, 0.4, '#a69fb0'); // midsole stripe
 
-  // Torso (layered jacket/sweater with collar, pocket, zipper, belt & hem shading)
+  // Torso (layered jacket/sweater with collar lapels, knit rib texture, pocket, buttons/zipper & belt)
   hp(3, 12, 10, 7, outline);
   hp(3.5, 12.5, 9, 6, top);
   hp(3.5, 12.5, 3, 6, topShade);
   hp(6.5, 12.5, 5, 1.5, topHi); // shoulder highlight
   hp(3.5, 17, 9, 1.5, darken(top, 0.2)); // bottom ribbed hem
-  // Shirt collar / neckline V
-  hp(7, 12.5, 3, 1, '#f4efe6');
+  // Ribbed hem vertical stitch marks
+  for (let hx = 4.2; hx <= 11.4; hx += 1.4) {
+    hp(hx, 17.2, 0.4, 1.1, darken(top, 0.34));
+  }
+  // Subtle fabric fold / shading on side
+  hp(5.2, 14.2, 0.5, 2.2, darken(top, 0.24));
+  // Shirt collar / neckline V + lapel fold
+  hp(6.6, 12.4, 3.6, 1.1, '#f4efe6');
   hp(7.5, 13, 2, 0.5, skinShade);
-  // Center jacket seam / zipper teeth
+  hp(6.5, 13.1, 0.8, 0.9, topHi);
+  hp(9.7, 13.1, 0.8, 0.9, topHi);
+  // Center jacket seam / brass zipper teeth & buttons
   hp(8.5, 13.5, 0.5, 4.5, darken(top, 0.35));
-  hp(9, 14, 0.5, 0.5, '#fff3d6');
-  hp(9, 15.5, 0.5, 0.5, '#fff3d6');
-  // Tiny front pocket detail
-  hp(9.5, 15.5, 2.5, 2, topShade);
-  hp(10, 15.5, 1.5, 0.5, topHi);
-  // Subtle belt buckle peeking at waist
-  hp(6, 17.5, 4, 0.5, '#3b2c2e');
-  hp(8, 17.5, 1, 0.5, '#f0c75e');
+  hp(9, 13.9, 0.5, 0.5, '#fff3d6');
+  hp(9, 15.0, 0.5, 0.5, '#fff3d6');
+  hp(9, 16.1, 0.5, 0.5, '#fff3d6');
+  // Tiny front pocket with flap & stitch
+  hp(9.5, 15.3, 2.6, 2.0, topShade);
+  hp(9.8, 15.3, 2.0, 0.5, topHi);
+  hp(10.5, 15.7, 0.5, 0.4, '#ffe89c'); // pocket button
+  // Subtle belt buckle peeking at waist + rivets
+  hp(5.8, 17.5, 4.4, 0.6, '#3b2c2e');
+  hp(7.8, 17.4, 1.2, 0.8, '#f0c75e');
+  hp(8.1, 17.5, 0.5, 0.4, '#fff7cc');
 
-  // Front arm swinging with rolled cuff & tiny hand highlight
+  // Front arm swinging with rolled cuff, stripe & tiny hand highlight
   const armShift = isWalking ? -stride * 0.65 : 0;
   hp(4.5 + armShift, 13, 3.5, 5, outline);
   hp(5 + armShift, 13.5, 2.5, 3.5, topShade);
   hp(5.5 + armShift, 14, 1.5, 2.5, top);
+  hp(5 + armShift, 15.6, 2.5, 0.5, darken(top, 0.25)); // sleeve fold
   hp(5 + armShift, 16.5, 2.5, 0.5, topHi); // sleeve cuff
   hp(5.5 + armShift, 17, 1.5, 1, skin);
   hp(6 + armShift, 17, 0.5, 0.5, skinHi);
@@ -268,124 +313,390 @@ export function drawCharacter(ctx, char, opts = {}) {
   hp(8.5, 10.2, 2.2, 0.6, '#b66e6e');
   hp(9, 10.6, 1.2, 0.4, '#d98a8a');
 
-  // Detailed multi-tone hair front/top depending on style
+  // Ultra-detailed multi-tone hair front/top depending on style
   if (style === 'buzz') {
-    hp(2.5, 2, 11, 2.5, outline);
-    hp(3, 2.5, 10, 2, hair);
-    hp(3, 4.5, 2, 3, hairShade);
-    hp(5, 2.5, 4, 0.7, hairHi);
+    hp(2.2, 1.8, 11.6, 2.9, outline);
+    hp(2.8, 2.3, 10.4, 2.2, hair);
+    hp(2.8, 4.2, 2.0, 3.2, hairDeep);
+    hp(3.2, 4.4, 1.4, 2.6, hairShade);
+    // Subtle stippled fade texture
+    for (let bx = 3.5; bx < 12.2; bx += 1.5) {
+      hp(bx, 3.9, 0.7, 0.5, hairShade);
+      hp(bx + 0.5, 2.7, 0.5, 0.4, hairHi);
+    }
+    hp(5.0, 2.3, 4.2, 0.7, hairHi);
+    hp(6.2, 2.4, 1.8, 0.4, hairSpec);
   } else if (style === 'short') {
-    hp(1.5, 0.8, 13, 3.5, outline);
-    hp(2.5, 1.5, 11, 3.2, hair);
-    hp(2.5, 4.5, 3, 4.2, hair);
-    hp(3, 5, 1.5, 3.5, hairShade);
-    // Textured bangs & side tuft
-    hp(5.5, 3.8, 5, 1.2, hair);
-    hp(7, 4.5, 1.5, 1, hair);
-    hp(9.5, 4, 3.5, 1.8, hair);
-    hp(11.5, 5, 1, 1, hairShade);
-    // Glossy hair highlight arc
-    hp(5, 2, 4.5, 0.8, hairHi);
-    hp(10, 2.5, 1.5, 0.6, hairHi);
+    hp(1.3, 0.6, 13.4, 3.8, outline);
+    hp(2.0, 1.2, 12.0, 3.3, hairDeep);
+    hp(2.4, 1.4, 11.2, 2.9, hair);
+    hp(2.3, 4.2, 3.0, 4.4, hair);
+    hp(2.6, 4.6, 1.5, 3.8, hairShade);
+    // Sideburn taper
+    hp(4.6, 6.2, 0.9, 2.4, hairShade);
+    // Layered spiky textured bangs & cowlick tuft
+    hp(5.2, 3.6, 2.6, 1.5, hair);
+    hp(7.4, 3.8, 2.4, 1.6, hair);
+    hp(9.4, 3.8, 3.8, 1.9, hair);
+    hp(11.4, 4.8, 1.2, 1.2, hairShade);
+    hp(6.8, 4.7, 1.0, 0.8, hairShade);
+    hp(10.0, 4.9, 0.9, 0.8, hair);
+    // Crown flyaway tuft
+    hp(6.0, 0.1, 2.0, 1.0, outline);
+    hp(6.5, 0.4, 1.4, 0.8, hair);
+    hp(6.8, 0.5, 0.6, 0.4, hairHi);
+    // Multi-layered glossy hair shine arc & strand grooves
+    hp(4.6, 1.9, 4.8, 0.8, hairHi);
+    hp(5.6, 2.0, 2.2, 0.4, hairSpec);
+    hp(10.0, 2.3, 1.8, 0.6, hairHi);
+    hp(4.5, 3.0, 0.7, 1.4, hairDeep);
+    hp(7.9, 3.3, 0.7, 1.5, hairDeep);
+    hp(10.6, 3.4, 0.6, 1.2, hairDeep);
+    hp(12.2, 4.4, 0.7, 1.4, hairHi);
   } else if (style === 'curly') {
-    hp(0.8, -0.2, 14.4, 4.5, outline);
-    hp(1.5, 0.5, 13, 4.2, hair);
-    hp(1, 3, 4, 6.2, hair);
-    hp(1.5, 4, 1.5, 4.5, hairShade);
-    hp(11, 2.2, 3.5, 3.2, hair);
-    hp(3.5, 1, 2, 1, hairHi);
-    hp(7, 0.8, 2, 0.8, hairHi);
-    hp(9.8, 2, 2, 0.8, hairHi);
-    hp(5.5, 4, 1.5, 1, hairShade);
-    hp(8.5, 4, 1.5, 1, hairShade);
+    // Rich voluminous cloud of distinct tight curls
+    hp(0.4, -0.5, 15.2, 4.8, outline);
+    hp(1.0, 0.2, 14.0, 4.4, hairDeep);
+    hp(1.4, 0.6, 13.0, 3.8, hair);
+    // Individual puffy curl bumps around crown
+    hp(2.2, -0.9, 2.8, 2.0, outline);
+    hp(2.6, -0.4, 2.0, 1.4, hair);
+    hp(6.0, -1.2, 3.2, 2.2, outline);
+    hp(6.5, -0.7, 2.2, 1.6, hair);
+    hp(10.2, -0.7, 2.6, 1.8, outline);
+    hp(10.6, -0.2, 1.8, 1.2, hair);
+    // Side curl cascades
+    hp(0.5, 2.8, 4.4, 6.8, outline);
+    hp(1.0, 3.2, 3.6, 6.0, hair);
+    hp(1.4, 3.8, 1.6, 4.8, hairShade);
+    hp(0.7, 5.2, 1.4, 1.5, hair);
+    hp(1.8, 7.2, 1.4, 1.5, hairDeep);
+    // Right temple curl framing face
+    hp(10.8, 2.2, 3.8, 3.4, hair);
+    hp(12.4, 3.8, 1.6, 1.6, hairShade);
+    hp(11.4, 4.2, 1.2, 1.2, hair);
+    // Deep coil shadows & bright specular highlights
+    hp(3.0, 0.1, 1.4, 0.8, hairSpec);
+    hp(7.0, -0.3, 1.6, 0.8, hairSpec);
+    hp(10.8, 0.3, 1.1, 0.6, hairHi);
+    hp(3.6, 1.2, 1.8, 0.9, hairHi);
+    hp(7.2, 1.1, 1.8, 0.8, hairHi);
+    hp(9.8, 2.0, 1.8, 0.8, hairHi);
+    hp(2.2, 2.2, 1.0, 1.0, hairDeep);
+    hp(5.4, 3.8, 1.6, 1.1, hairDeep);
+    hp(8.4, 3.8, 1.6, 1.1, hairDeep);
+    hp(1.6, 4.6, 0.9, 0.9, hairHi);
+    hp(12.2, 3.0, 0.9, 0.9, hairSpec);
   } else if (style === 'bun') {
-    hp(-0.3, 0.7, 4.6, 4.6, outline);
-    hp(0.4, 1.4, 3.2, 3.2, hair);
-    hp(1, 1.8, 1.2, 1.2, hairHi);
-    hp(3, 4.2, 1, 0.8, accCol); // hair scrunchie
-    hp(2, 1, 12, 4, outline);
-    hp(2.5, 1.6, 11, 3.2, hair);
-    hp(2.5, 4.5, 3, 4.8, hair);
-    hp(3.5, 5, 1, 4, hairShade);
-    hp(5.5, 4, 5, 1, hair);
-    hp(9, 4, 4, 1.2, hair);
-    hp(5.5, 2, 4, 0.8, hairHi);
-  } else if (style === 'long' || style === 'wavy' || style === 'bob' || style === 'ponytail') {
-    hp(1.5, 0.8, 13, 4.2, outline);
-    hp(2.5, 1.5, 11, 3.3, hair);
-    hp(2.5, 4, 3, 7, hair);
-    hp(3, 4.5, 1.5, 6, hairShade);
-    // Soft side-swept bangs
-    hp(5.5, 3.8, 6.2, 1.2, hair);
-    hp(7.5, 4.5, 1.8, 1, hair);
-    hp(10.5, 4, 2.5, 2.2, hair);
-    hp(12, 5.2, 0.8, 0.8, hairShade);
-    // Silky hair shine band
-    hp(4.8, 2, 4.8, 0.8, hairHi);
-    hp(10.2, 2.4, 1.8, 0.6, hairHi);
+    // High voluminous sculpted bun with swirl & scrunchie ribbon
+    hp(-0.6, 0.3, 5.2, 5.0, outline);
+    hp(0.0, 0.8, 4.0, 4.0, hairDeep);
+    hp(0.4, 1.2, 3.2, 3.2, hair);
+    // Swirl depth arcs inside bun
+    hp(0.9, 1.6, 1.4, 1.2, hairHi);
+    hp(1.1, 1.8, 0.6, 0.6, hairSpec);
+    hp(0.8, 3.1, 1.8, 0.7, hairShade);
+    hp(2.4, 2.2, 0.8, 1.4, hairDeep);
+    // Decorative pleated scrunchie with tails
+    hp(2.6, 3.8, 1.6, 1.4, outline);
+    hp(2.9, 4.0, 1.0, 1.0, accCol);
+    hp(3.0, 4.1, 0.5, 0.4, darken(accCol, -0.35));
+    // Sleek pulled-back crown + delicate face-framing tendrils
+    hp(1.8, 0.8, 12.4, 4.2, outline);
+    hp(2.3, 1.3, 11.4, 3.4, hairDeep);
+    hp(2.6, 1.5, 10.8, 3.0, hair);
+    hp(2.4, 4.3, 3.0, 5.0, hair);
+    hp(3.2, 4.8, 1.2, 4.2, hairShade);
+    hp(4.6, 5.6, 0.8, 2.6, hair); // wispy cheek tendril
+    hp(5.4, 3.8, 5.2, 1.2, hair);
+    hp(9.2, 3.8, 3.8, 1.4, hair);
+    hp(11.8, 4.6, 0.8, 2.0, hairShade); // delicate front wisp
+    hp(5.2, 1.9, 4.4, 0.8, hairHi);
+    hp(6.2, 2.0, 2.0, 0.4, hairSpec);
+    hp(7.2, 3.2, 0.6, 1.3, hairDeep);
+    hp(10.0, 2.3, 1.6, 0.6, hairHi);
+  } else if (style === 'long') {
+    hp(1.4, 0.6, 13.2, 4.4, outline);
+    hp(2.1, 1.2, 11.8, 3.5, hairDeep);
+    hp(2.5, 1.4, 11.0, 3.2, hair);
+    // Long flowing side-locks framing cheek
+    hp(2.3, 4.0, 3.2, 8.2, hair);
+    hp(2.8, 4.5, 1.4, 7.2, hairShade);
+    hp(3.2, 5.5, 0.8, 4.5, hairHi);
+    hp(3.4, 6.5, 0.4, 2.0, hairSpec);
+    // Straight sleek bangs with crisp center part
+    hp(5.0, 3.7, 3.4, 1.6, hair);
+    hp(8.8, 3.7, 4.2, 1.6, hair);
+    hp(8.3, 3.6, 0.6, 1.0, skinShade); // delicate parting glimpse
+    hp(12.0, 4.8, 1.0, 2.2, hairShade);
+    hp(12.2, 6.4, 0.7, 1.6, hair);
+    // Strand separation grooves
+    hp(5.7, 3.3, 0.5, 1.7, hairDeep);
+    hp(7.1, 3.5, 0.5, 1.6, hairDeep);
+    hp(10.4, 3.4, 0.5, 1.7, hairDeep);
+    // Glossy anime-inspired angel halo shine band
+    hp(4.4, 1.9, 5.0, 0.8, hairHi);
+    hp(5.4, 2.0, 2.4, 0.4, hairSpec);
+    hp(10.2, 2.2, 2.0, 0.6, hairHi);
+    hp(10.8, 2.3, 0.8, 0.3, hairSpec);
+  } else if (style === 'wavy') {
+    hp(1.1, 0.4, 13.8, 4.6, outline);
+    hp(1.8, 1.1, 12.4, 3.6, hairDeep);
+    hp(2.1, 1.3, 11.8, 3.3, hair);
+    // Lush S-curve wavy side locks with highlighted crests
+    hp(1.9, 4.2, 3.3, 7.6, hair);
+    hp(1.2, 5.6, 1.4, 2.4, hair);
+    hp(2.3, 8.0, 1.6, 2.4, hairShade);
+    hp(1.5, 10.2, 1.4, 1.8, hair);
+    hp(3.1, 5.9, 0.9, 2.2, hairHi);
+    hp(3.2, 6.4, 0.5, 1.1, hairSpec);
+    hp(2.8, 9.2, 0.8, 1.4, hairHi);
+    // Soft wavy curtain bangs
+    hp(5.0, 3.5, 3.6, 1.6, hair);
+    hp(8.7, 3.3, 4.2, 1.7, hair);
+    hp(6.7, 4.3, 1.3, 0.9, hairHi);
+    hp(11.4, 4.4, 1.4, 2.0, hairShade);
+    hp(12.2, 5.8, 1.0, 1.6, hair);
+    hp(6.2, 3.3, 0.5, 1.5, hairDeep);
+    hp(9.8, 3.4, 0.5, 1.6, hairDeep);
+    hp(4.2, 1.8, 3.4, 0.8, hairHi);
+    hp(5.0, 1.9, 1.4, 0.4, hairSpec);
+    hp(8.9, 2.0, 2.6, 0.7, hairHi);
+    hp(9.5, 2.1, 1.0, 0.3, hairSpec);
+  } else if (style === 'bob') {
+    hp(1.3, 0.6, 13.4, 4.4, outline);
+    hp(2.0, 1.2, 12.0, 3.5, hairDeep);
+    hp(2.3, 1.4, 11.4, 3.2, hair);
+    // Classic rounded chin-length bob curving inward
+    hp(1.9, 4.2, 3.4, 6.2, hair);
+    hp(2.5, 9.2, 3.0, 1.6, hairDeep);
+    hp(2.9, 9.0, 2.4, 1.2, hairShade);
+    hp(2.4, 5.0, 1.0, 3.8, hairHi);
+    hp(2.6, 5.6, 0.5, 1.8, hairSpec);
+    // Thick crisp blunt bangs with subtle shine notches
+    hp(4.9, 3.5, 7.9, 1.8, hair);
+    hp(5.2, 4.8, 7.2, 0.7, hairDeep);
+    hp(6.2, 3.7, 1.6, 0.7, hairHi);
+    hp(9.4, 3.7, 1.6, 0.7, hairHi);
+    hp(7.8, 3.5, 0.5, 1.6, hairDeep);
+    hp(4.5, 1.9, 5.6, 0.8, hairHi);
+    hp(5.8, 2.0, 2.4, 0.4, hairSpec);
+  } else if (style === 'ponytail') {
+    // Sleek pulled-back crown (no loose side curtains) with combed strands
+    hp(1.6, 0.7, 12.8, 3.8, outline);
+    hp(2.2, 1.3, 11.6, 3.0, hairDeep);
+    hp(2.5, 1.5, 11.0, 2.8, hair);
+    hp(2.3, 3.9, 2.3, 3.6, hair);
+    hp(2.7, 4.3, 1.1, 2.8, hairShade);
+    // Subtle combed-back diagonal tension lines
+    hp(4.0, 1.9, 5.6, 0.7, hairHi);
+    hp(5.2, 2.0, 2.4, 0.4, hairSpec);
+    hp(4.6, 2.9, 4.6, 0.5, hairDeep);
+    hp(6.0, 3.6, 3.8, 0.5, hairShade);
+    hp(10.0, 2.2, 2.2, 0.6, hairHi);
+    hp(11.3, 3.6, 1.6, 1.2, hair);
+    // Delicate temple wisp
+    hp(11.8, 4.6, 0.7, 1.6, hairShade);
   }
 
-  // Richer Accessories
+  // Ultra-detailed Multi-Tone Accessories
   if (acc === 'glasses') {
-    hp(6, 6, 4, 0.7, outline);
-    hp(6, 9, 4, 0.7, outline);
-    hp(9.8, 7.2, 1, 0.7, outline);
-    hp(10.3, 6, 3.2, 0.7, outline);
-    hp(10.3, 9, 3.2, 0.7, outline);
-    hp(6, 6, 0.7, 3.7, outline);
-    hp(9.3, 6, 0.7, 3.7, outline);
-    hp(10.3, 6, 0.7, 3.7, outline);
-    hp(12.8, 6, 0.7, 3.7, outline);
-    hp(3, 7, 3.2, 0.7, outline);
-    // Lens glass glint
-    hp(6.8, 6.8, 0.8, 0.8, 'rgba(220,248,255,0.6)');
-    hp(11.1, 6.8, 0.8, 0.8, 'rgba(220,248,255,0.6)');
+    const frameCol = accCol || '#2b2434';
+    const frameHi = darken(frameCol, -0.35);
+    // Outer rims & bridge
+    hp(5.8, 5.8, 4.2, 0.8, outline);
+    hp(5.8, 9.0, 4.2, 0.8, outline);
+    hp(9.7, 7.0, 1.0, 0.8, outline);
+    hp(10.2, 5.8, 3.4, 0.8, outline);
+    hp(10.2, 9.0, 3.4, 0.8, outline);
+    hp(5.8, 5.8, 0.8, 4.0, outline);
+    hp(9.2, 5.8, 0.8, 4.0, outline);
+    hp(10.2, 5.8, 0.8, 4.0, outline);
+    hp(12.8, 5.8, 0.8, 4.0, outline);
+    // Colored frame inner highlight
+    hp(6.2, 6.0, 3.4, 0.4, frameCol);
+    hp(10.5, 6.0, 2.8, 0.4, frameCol);
+    hp(6.2, 6.0, 1.2, 0.3, frameHi);
+    hp(10.5, 6.0, 1.0, 0.3, frameHi);
+    // Temple arm to ear + hinge rivet
+    hp(3.0, 6.9, 3.0, 0.8, outline);
+    hp(3.4, 7.1, 2.4, 0.4, frameCol);
+    hp(5.6, 6.6, 0.5, 0.5, '#ffd85b');
+    // Subtle cyan glass tint & diagonal dual glints
+    hp(6.5, 6.6, 2.7, 2.4, 'rgba(180,235,255,0.20)');
+    hp(10.9, 6.6, 2.0, 2.4, 'rgba(180,235,255,0.20)');
+    hp(6.7, 6.7, 0.9, 0.6, 'rgba(255,255,255,0.75)');
+    hp(7.3, 7.3, 0.6, 0.5, 'rgba(255,255,255,0.45)');
+    hp(11.1, 6.7, 0.8, 0.6, 'rgba(255,255,255,0.75)');
+    hp(11.6, 7.3, 0.5, 0.5, 'rgba(255,255,255,0.45)');
   } else if (acc === 'beanie') {
-    hp(1.8, -0.3, 12.4, 4.5, outline);
-    hp(2.5, 0.4, 11, 3.2, accCol);
-    hp(4, 0.6, 5, 0.8, darken(accCol, -0.25));
-    hp(2, 3, 12, 2, darken(accCol, 0.24));
-    // Knit vertical ribs
-    for (let kx = 3; kx <= 12; kx += 2) {
-      hp(kx, 3.2, 0.6, 1.6, darken(accCol, 0.36));
+    const accDark = darken(accCol, 0.30);
+    const accDeep = darken(accCol, 0.44);
+    const accHi = darken(accCol, -0.28);
+    // Slouchy knit dome with layered shading
+    hp(1.4, -0.6, 13.2, 4.9, outline);
+    hp(2.1, 0.0, 11.8, 3.6, accCol);
+    hp(2.1, 0.0, 3.0, 3.6, accDark);
+    hp(3.8, 0.3, 5.4, 0.9, accHi);
+    hp(4.6, 0.4, 2.6, 0.5, '#ffffff');
+    // Knit crown seams
+    for (let kx = 3.2; kx <= 12.2; kx += 2.2) {
+      hp(kx, 0.4, 0.5, 2.6, accDark);
     }
-    hp(6.5, -1.6, 3, 2.2, outline);
-    hp(7, -1.1, 2, 1.3, '#fff7e6');
+    // Folded ribbed cuff
+    hp(1.6, 2.8, 12.8, 2.3, outline);
+    hp(2.0, 3.0, 12.0, 1.9, accDark);
+    for (let kx = 2.6; kx <= 12.8; kx += 1.6) {
+      hp(kx, 3.1, 0.8, 1.7, accCol);
+      hp(kx + 0.8, 3.1, 0.6, 1.7, accDeep);
+    }
+    // Fluffy textured pom-pom
+    hp(6.1, -2.1, 3.8, 2.6, outline);
+    hp(6.6, -1.7, 2.8, 1.9, '#fff5e0');
+    hp(7.0, -1.5, 1.4, 0.8, '#ffffff');
+    hp(8.0, -0.6, 1.2, 0.7, '#e6d8be');
   } else if (acc === 'cap') {
-    hp(1.8, 0.8, 12.4, 3.2, outline);
-    hp(2.5, 1.4, 11, 2.4, accCol);
-    hp(4.5, 1.6, 4.5, 0.7, darken(accCol, -0.28));
-    hp(9, 3, 7.2, 2, outline);
-    hp(9.5, 3.5, 6, 1, darken(accCol, 0.2));
+    const accDark = darken(accCol, 0.28);
+    const accDeep = darken(accCol, 0.42);
+    const accHi = darken(accCol, -0.30);
+    // Dome crown with panels & top button
+    hp(1.5, 0.4, 13.0, 3.7, outline);
+    hp(2.1, 1.0, 11.8, 2.8, accCol);
+    hp(2.1, 1.0, 3.0, 2.8, accDark);
+    hp(4.2, 1.2, 4.8, 0.8, accHi);
+    hp(5.2, 1.3, 2.2, 0.4, '#ffffff');
+    // Panel seam + tiny front emblem
+    hp(6.8, 0.8, 0.5, 2.8, accDeep);
+    hp(9.8, 1.6, 1.4, 1.2, '#fff5d6');
+    hp(10.2, 1.9, 0.6, 0.6, accCol);
+    // Top crown button
+    hp(6.5, 0.0, 1.4, 0.8, outline);
+    hp(6.8, 0.2, 0.8, 0.5, accHi);
+    // Curved shaded visor
+    hp(8.6, 2.8, 8.0, 2.2, outline);
+    hp(9.2, 3.2, 6.8, 1.3, accDark);
+    hp(9.4, 3.2, 4.4, 0.5, accCol);
+    hp(10.4, 3.3, 2.4, 0.3, accHi);
+  } else if (acc === 'captain') {
+    // Deluxe White & Navy Officer's Captain Hat with gold braids, cord & anchor badge
+    hp(0.8, -1.6, 14.4, 4.8, outline);
+    // Flared crisp white crown with subtle cool shadow
+    hp(1.3, -1.1, 13.4, 3.1, '#eef3fa');
+    hp(1.3, -1.1, 3.2, 3.1, '#cbd6e6');
+    hp(2.4, -0.9, 8.4, 1.0, '#ffffff');
+    hp(4.2, -0.8, 4.2, 0.5, '#ffffff');
+    // Subtle gold piping along top crown edge
+    hp(1.6, -1.0, 12.8, 0.4, '#ffd24c');
+    // Rich dark navy cap band with braided gold chin-cord
+    hp(1.6, 1.7, 12.8, 1.9, outline);
+    hp(2.0, 1.9, 12.0, 1.5, '#162442');
+    hp(2.4, 2.0, 11.2, 0.5, '#263c69');
+    // Gold cord + side brass buttons
+    hp(2.2, 2.7, 11.6, 0.5, '#e8b93a');
+    hp(3.2, 2.5, 0.8, 0.8, '#ffe680');
+    hp(12.0, 2.5, 0.8, 0.8, '#ffe680');
+    // Intricate embroidered gold anchor emblem on center front
+    hp(6.6, -0.4, 2.8, 2.4, '#162442');
+    hp(7.0, -0.2, 2.0, 2.0, '#ffd24c');
+    hp(7.4, 0.0, 1.2, 0.5, '#fff4bd');
+    hp(7.7, 0.4, 0.6, 1.1, '#162442'); // anchor stem detail
+    hp(7.2, 1.2, 1.6, 0.4, '#ffe680'); // anchor fluke
+    // Laurel gold sparks flanking emblem
+    hp(5.6, 0.4, 0.8, 0.5, '#f0be40');
+    hp(9.6, 0.4, 0.8, 0.5, '#f0be40');
+    // Glossy patent-leather dark visor with gold "scrambled eggs" trim
+    hp(8.4, 3.0, 8.2, 2.2, outline);
+    hp(8.9, 3.4, 7.2, 1.3, '#0f1626');
+    hp(9.6, 3.5, 4.4, 0.5, '#466196');
+    hp(10.6, 3.5, 2.0, 0.3, '#9ec0ff');
+    // Tiny gold leaf accents on visor edge
+    hp(13.2, 3.8, 1.6, 0.5, '#ffd24c');
+    hp(11.6, 4.1, 1.2, 0.4, '#e6b232');
   } else if (acc === 'bow') {
-    hp(1.8, 0.8, 6.4, 3.2, outline);
-    hp(2.4, 1.4, 2.2, 2, accCol);
-    hp(5.2, 1.4, 2.2, 2, accCol);
-    hp(2.8, 1.6, 0.8, 0.6, darken(accCol, -0.3));
-    hp(4.2, 1.8, 1.4, 1.2, '#fff3b8');
+    const accDark = darken(accCol, 0.28);
+    const accHi = darken(accCol, -0.34);
+    // Large sculpted pleated bow with ribbon tails
+    hp(1.2, 0.2, 7.6, 3.8, outline);
+    // Left loop
+    hp(1.8, 0.8, 2.8, 2.6, accCol);
+    hp(2.1, 1.0, 1.4, 0.8, accHi);
+    hp(2.0, 2.4, 2.2, 0.6, accDark);
+    hp(3.2, 1.7, 1.0, 0.5, accDark); // pleat crease
+    // Right loop
+    hp(5.4, 0.8, 2.8, 2.6, accCol);
+    hp(5.8, 1.0, 1.4, 0.8, accHi);
+    hp(5.6, 2.4, 2.2, 0.6, accDark);
+    hp(5.6, 1.7, 1.0, 0.5, accDark); // pleat crease
+    // Satin knot center with pearl/gold glint
+    hp(4.2, 1.2, 1.6, 1.8, outline);
+    hp(4.5, 1.4, 1.0, 1.4, '#ffe699');
+    hp(4.6, 1.5, 0.5, 0.6, '#ffffff');
+    // Hanging angled ribbon tails
+    hp(2.4, 3.6, 1.4, 2.0, outline);
+    hp(2.7, 3.6, 0.8, 1.7, accCol);
+    hp(5.8, 3.6, 1.4, 2.0, outline);
+    hp(6.1, 3.6, 0.8, 1.7, accDark);
   } else if (acc === 'crown') {
-    hp(3.8, -2.2, 8.4, 4.4, outline);
-    hp(4.5, -1, 1.5, 2.2, '#ffd85b');
-    hp(7, -2, 2, 3.2, '#ffd85b');
-    hp(10, -1, 1.5, 2.2, '#ffd85b');
-    hp(4.5, 0.8, 7, 1.1, '#e89d2a');
-    hp(7.5, -0.8, 1, 1, '#ff5f85');
-    hp(5, 1, 0.7, 0.7, '#6ce5ff');
-    hp(10.3, 1, 0.7, 0.7, '#8affb0');
+    // Royal jeweled crown with velvet inner lining & filigree tips
+    hp(3.2, -2.8, 9.6, 5.2, outline);
+    // Inner crimson velvet cushion
+    hp(4.4, -0.4, 7.2, 2.2, '#a61c3c');
+    hp(5.2, -0.2, 5.6, 0.8, '#d9385a');
+    // Gold prongs / spires
+    hp(3.8, -1.6, 1.8, 3.4, '#ffd24c');
+    hp(6.8, -2.6, 2.4, 4.4, '#ffe066');
+    hp(10.4, -1.6, 1.8, 3.4, '#ffd24c');
+    // Specular pearl tips
+    hp(4.1, -2.2, 1.2, 1.0, '#fff7cc');
+    hp(7.3, -3.2, 1.4, 1.2, '#ffffff');
+    hp(10.7, -2.2, 1.2, 1.0, '#fff7cc');
+    // Detailed gold base band with bevel
+    hp(3.8, 0.6, 8.4, 1.6, '#d48d1e');
+    hp(4.0, 0.8, 8.0, 0.7, '#ffe074');
+    // Sparkling royal jewels (ruby, sapphire, emerald)
+    hp(7.3, -1.0, 1.4, 1.4, '#ff2e63');
+    hp(7.5, -0.9, 0.5, 0.5, '#ffd4e0');
+    hp(4.6, 0.8, 1.0, 1.0, '#3be0ff');
+    hp(4.8, 0.9, 0.4, 0.4, '#e0fbff');
+    hp(10.4, 0.8, 1.0, 1.0, '#44f08e');
+    hp(10.6, 0.9, 0.4, 0.4, '#e6fff0');
   } else if (acc === 'scarf') {
-    hp(2.8, 11.8, 10.4, 2.4, outline);
-    hp(3.5, 12.2, 9, 1.6, accCol);
-    hp(4, 12.4, 4, 0.6, darken(accCol, -0.28));
-    hp(9.8, 13.8, 2.4, 3.4, outline);
-    hp(10.3, 14.2, 1.4, 2.5, accCol);
-    hp(10.3, 16, 1.4, 0.5, darken(accCol, -0.3));
+    const accDark = darken(accCol, 0.28);
+    const accHi = darken(accCol, -0.32);
+    // Cozy wrapped plaid knit scarf with animated-feeling fringe
+    hp(2.5, 11.6, 11.0, 2.8, outline);
+    hp(3.1, 12.0, 9.8, 2.0, accCol);
+    hp(3.4, 12.2, 9.2, 0.6, accHi);
+    // Woven stripe pattern
+    for (let sx = 4.0; sx <= 11.5; sx += 2.2) {
+      hp(sx, 12.0, 0.8, 2.0, accDark);
+      hp(sx + 0.2, 12.7, 0.4, 0.5, '#fff5d6');
+    }
+    // Hanging front scarf tail with stripes & tassels
+    hp(9.5, 13.8, 2.9, 4.2, outline);
+    hp(10.0, 14.0, 1.9, 3.3, accCol);
+    hp(10.0, 15.0, 1.9, 0.6, accDark);
+    hp(10.0, 16.2, 1.9, 0.6, '#fff5d6');
+    // Delicate fringe tassels
+    hp(9.9, 17.3, 0.5, 0.8, accHi);
+    hp(10.7, 17.3, 0.5, 0.9, accDark);
+    hp(11.4, 17.3, 0.5, 0.8, accHi);
   } else if (acc === 'catears') {
-    hp(2.6, -1.5, 3.4, 3.5, outline);
-    hp(3.3, -0.6, 2, 2, hair);
-    hp(3.7, 0, 1.2, 1.4, accCol);
-    hp(9.8, -1.5, 3.4, 3.5, outline);
-    hp(10.5, -0.6, 2, 2, hair);
-    hp(10.9, 0, 1.2, 1.4, accCol);
+    // Fluffy detailed cat ears with outer fur, inner pink tuft & ear notch highlight
+    // Left ear
+    hp(2.2, -2.0, 4.0, 4.0, outline);
+    hp(2.7, -1.3, 3.0, 3.0, hair);
+    hp(3.0, -1.0, 1.0, 1.8, hairHi);
+    hp(3.4, -0.4, 1.7, 1.9, accCol);
+    hp(3.7, 0.0, 0.8, 0.9, darken(accCol, -0.35));
+    hp(3.2, 0.8, 0.9, 0.6, '#fff5f7'); // inner ear fluff
+    // Right ear
+    hp(9.6, -2.0, 4.0, 4.0, outline);
+    hp(10.1, -1.3, 3.0, 3.0, hair);
+    hp(10.4, -1.0, 1.0, 1.8, hairHi);
+    hp(10.8, -0.4, 1.7, 1.9, accCol);
+    hp(11.1, 0.0, 0.8, 0.9, darken(accCol, -0.35));
+    hp(10.6, 0.8, 0.9, 0.6, '#fff5f7'); // inner ear fluff
   }
 
   ctx.restore();

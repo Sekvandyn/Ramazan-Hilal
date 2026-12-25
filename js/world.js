@@ -2,22 +2,25 @@
 import { TR_MONTHS_UPPER, getMonthUpper } from './data.js';
 import { drawCharacter, drawGiftBox } from './sprites.js';
 
-export const WORLD_W = 6200;
+const WORLD_SCALE = 1.45;
+const wx = (x) => Math.round(x * WORLD_SCALE);
+
+export const WORLD_W = 9000;
 export const WORLD_H = 720;
 
 // Path centerline points (14 anchors: start, 12 months, final gift)
 export function getPathY(x) {
-  return 390 + Math.sin(x * 0.0029 + 0.4) * 95 + Math.cos(x * 0.0011) * 40;
+  return 390 + Math.sin(x * 0.0020 + 0.4) * 95 + Math.cos(x * 0.00076) * 40;
 }
 
 export function buildWorldLayout() {
-  const startX = 240;
+  const startX = wx(240);
   const startY = getPathY(startX);
 
-  const spacing = 420;
+  const spacing = wx(420);
   const stations = [];
   for (let i = 0; i < 12; i++) {
-    const x = 620 + i * spacing;
+    const x = wx(620) + i * spacing;
     const py = getPathY(x);
     // Chest sits just above the path centerline (alternating slightly for natural RPG feel)
     const offset = i % 2 === 0 ? -62 : -58;
@@ -30,7 +33,7 @@ export function buildWorldLayout() {
     });
   }
 
-  const finalX = 620 + 12 * spacing + 40;
+  const finalX = wx(620) + 12 * spacing + wx(40);
   const finalY = getPathY(finalX);
 
   // Deterministic pseudo-random helper
@@ -40,99 +43,102 @@ export function buildWorldLayout() {
     return seed / 4294967296;
   };
 
-  // Biome x boundaries
-  // winter1: 0..1360, spring: 1360..2680, summer: 2680..3960, autumn: 3960..4950, rain: 4950..5400, winter2: 5400..WORLD_W
+  // Biome x boundaries (scaled proportionally with WORLD_SCALE)
   const props = [];
 
-  // Iconic landmarks matching the screen recording
-  props.push({ type: 'sign2026', x: 350, y: getPathY(350) - 52 });
-  props.push({ type: 'cabin', x: 240, y: 165, snow: true });
-  props.push({ type: 'cabin', x: 370, y: 610, snow: true });
-  props.push({ type: 'snowman', x: 590, y: getPathY(590) + 75 });
-  props.push({ type: 'icepond', x: 830, y: getPathY(830) - 20 });
-  props.push({ type: 'bench', x: 1090, y: getPathY(1090) - 52, heart: true });
-  props.push({ type: 'cabin', x: 1210, y: 580, snow: false });
+  // Iconic landmarks scaled cleanly along the longer road
+  props.push({ type: 'sign2026', x: wx(350), y: getPathY(wx(350)) - 52 });
+  props.push({ type: 'cabin', x: wx(240), y: 165, snow: true });
+  props.push({ type: 'cabin', x: wx(370), y: 610, snow: true });
+  props.push({ type: 'snowman', x: wx(590), y: getPathY(wx(590)) + 75 });
+  props.push({ type: 'icepond', x: wx(830), y: getPathY(wx(830)) - 20 });
+  props.push({ type: 'bench', x: wx(1090), y: getPathY(wx(1090)) - 52, heart: true });
+  props.push({ type: 'cabin', x: wx(1210), y: 580, snow: false });
 
   // Streams + wooden bridges (Mart, Nisan, Temmuz, Ekim/Kasım)
   const streams = [
-    { x: 1690, w: 72, ice: false },
-    { x: 2070, w: 68, ice: false },
-    { x: 3320, w: 74, ice: false },
-    { x: 4670, w: 76, ice: false }
+    { x: wx(1690), w: 72, ice: false },
+    { x: wx(2070), w: 68, ice: false },
+    { x: wx(3320), w: 74, ice: false },
+    { x: wx(4670), w: 76, ice: false }
   ];
 
   // Spring landmarks
-  props.push({ type: 'tulips', x: 2340, y: getPathY(2340) - 120 });
-  props.push({ type: 'windmill', x: 2360, y: 185 });
-  props.push({ type: 'well', x: 2560, y: getPathY(2560) + 75 });
-  props.push({ type: 'picnic', x: 2410, y: getPathY(2410) + 65 });
+  props.push({ type: 'tulips', x: wx(2340), y: getPathY(wx(2340)) - 120 });
+  props.push({ type: 'windmill', x: wx(2360), y: 185 });
+  props.push({ type: 'well', x: wx(2560), y: getPathY(wx(2560)) + 75 });
+  props.push({ type: 'picnic', x: wx(2410), y: getPathY(wx(2410)) + 65 });
 
   // Summer landmarks
-  props.push({ type: 'pondBoat', x: 2800, y: getPathY(2800) + 95 });
-  props.push({ type: 'umbrella', x: 2950, y: getPathY(2950) - 130 });
-  props.push({ type: 'sunflowers', x: 3170, y: getPathY(3170) + 88 });
-  props.push({ type: 'tent', x: 3650, y: getPathY(3650) - 96 });
-  props.push({ type: 'campfire', x: 3720, y: getPathY(3720) - 42 });
+  props.push({ type: 'pondBoat', x: wx(2800), y: getPathY(wx(2800)) + 95 });
+  props.push({ type: 'umbrella', x: wx(2950), y: getPathY(wx(2950)) - 130 });
+  props.push({ type: 'sunflowers', x: wx(3170), y: getPathY(wx(3170)) + 88 });
+  props.push({ type: 'tent', x: wx(3650), y: getPathY(wx(3650)) - 96 });
+  props.push({ type: 'campfire', x: wx(3720), y: getPathY(wx(3720)) - 42 });
 
   // Autumn landmarks
-  props.push({ type: 'pumpkins', x: 4220, y: getPathY(4220) + 72 });
-  props.push({ type: 'scarecrow', x: 4320, y: getPathY(4320) - 110 });
-  props.push({ type: 'pumpkins', x: 4470, y: getPathY(4470) - 98 });
-  props.push({ type: 'cabin', x: 4840, y: 215, snow: false });
-  props.push({ type: 'cabin', x: 5060, y: 585, snow: false });
-  props.push({ type: 'cabin', x: 5220, y: 265, snow: false });
+  props.push({ type: 'pumpkins', x: wx(4220), y: getPathY(wx(4220)) + 72 });
+  props.push({ type: 'scarecrow', x: wx(4320), y: getPathY(wx(4320)) - 110 });
+  props.push({ type: 'pumpkins', x: wx(4470), y: getPathY(wx(4470)) - 98 });
+  props.push({ type: 'cabin', x: wx(4840), y: 215, snow: false });
+  props.push({ type: 'cabin', x: wx(5060), y: 585, snow: false });
+  props.push({ type: 'cabin', x: wx(5220), y: 265, snow: false });
 
   // Winter finale landmarks
-  props.push({ type: 'cabin', x: 5470, y: 245, snow: true });
-  props.push({ type: 'cabin', x: 5560, y: 615, snow: true });
+  props.push({ type: 'cabin', x: wx(5470), y: 245, snow: true });
+  props.push({ type: 'cabin', x: wx(5560), y: 615, snow: true });
   props.push({ type: 'xmasTree', x: finalX - 72, y: finalY - 125 });
   props.push({ type: 'giftPile', x: finalX - 118, y: finalY + 52 });
 
-  // Street lamps along winter sections (kept well clear of the 2026 sign at x=350)
-  const lampXs = [475, 585, 930, 1140, 5390, 5580, 5810];
+  // Street lamps along winter & cozy autumn sections (warm stepped pixel halos!)
+  const lampXs = [410, 560, 740, 930, 1140, 4880, 5120, 5390, 5580, 5810].map(wx);
   for (const lx of lampXs) {
     props.push({ type: 'lamp', x: lx, y: getPathY(lx) - 34 });
   }
+  // Extra charming snowmen near winter path
+  props.push({ type: 'snowman', x: wx(645), y: getPathY(wx(645)) + 52 });
+  props.push({ type: 'snowman', x: wx(1090), y: getPathY(wx(1090)) - 54 });
+  props.push({ type: 'snowman', x: wx(5495), y: getPathY(wx(5495)) + 58 });
 
   // Extra storytelling props (fences, mailboxes, woodpiles, mossy rocks, logs)
-  props.push({ type: 'fence', x: 185, y: 205 });
-  props.push({ type: 'fence', x: 245, y: 205 });
-  props.push({ type: 'woodpile', x: 302, y: 175 });
-  props.push({ type: 'mailbox', x: 425, y: 605 });
-  props.push({ type: 'fence', x: 2290, y: getPathY(2290) - 96 });
-  props.push({ type: 'fence', x: 2350, y: getPathY(2350) - 96 });
-  props.push({ type: 'log', x: 3695, y: getPathY(3695) - 18 });
-  props.push({ type: 'fence', x: 4185, y: getPathY(4185) + 96 });
-  props.push({ type: 'fence', x: 4245, y: getPathY(4245) + 96 });
-  props.push({ type: 'woodpile', x: 4902, y: 222 });
-  props.push({ type: 'mailbox', x: 5115, y: 588 });
-  props.push({ type: 'woodpile', x: 5532, y: 254 });
-  props.push({ type: 'fence', x: 5415, y: 278 });
+  props.push({ type: 'fence', x: wx(185), y: 205 });
+  props.push({ type: 'fence', x: wx(245), y: 205 });
+  props.push({ type: 'woodpile', x: wx(302), y: 175 });
+  props.push({ type: 'mailbox', x: wx(425), y: 605 });
+  props.push({ type: 'fence', x: wx(2290), y: getPathY(wx(2290)) - 96 });
+  props.push({ type: 'fence', x: wx(2350), y: getPathY(wx(2350)) - 96 });
+  props.push({ type: 'log', x: wx(3695), y: getPathY(wx(3695)) - 18 });
+  props.push({ type: 'fence', x: wx(4185), y: getPathY(wx(4185)) + 96 });
+  props.push({ type: 'fence', x: wx(4245), y: getPathY(wx(4245)) + 96 });
+  props.push({ type: 'woodpile', x: wx(4902), y: 222 });
+  props.push({ type: 'mailbox', x: wx(5115), y: 588 });
+  props.push({ type: 'woodpile', x: wx(5532), y: 254 });
+  props.push({ type: 'fence', x: wx(5415), y: 278 });
 
-  // Scatter trees, bushes, rocks, flowers, mushrooms cleanly away from path & chests
-  for (let i = 0; i < 290; i++) {
-    const x = 60 + rand() * (WORLD_W - 120);
-    const y = 60 + rand() * (WORLD_H - 100);
+  // Densely scatter trees, bushes, rocks, flowers, mushrooms cleanly away from path & chests
+  for (let i = 0; i < 680; i++) {
+    const x = 40 + rand() * (WORLD_W - 80);
+    const y = 36 + rand() * (WORLD_H - 64);
     const py = getPathY(x);
 
     // Keep clear of the road
-    if (Math.abs(y - py) < 76) continue;
+    if (Math.abs(y - py) < 62) continue;
     // Keep clear of chest areas & final gift
-    if (stations.some(s => Math.hypot(x - s.x, y - s.chestY) < 92)) continue;
-    if (Math.hypot(x - finalX, y - finalY) < 120) continue;
+    if (stations.some(s => Math.hypot(x - s.x, y - s.chestY) < 78)) continue;
+    if (Math.hypot(x - finalX, y - finalY) < 110) continue;
     // Keep clear of streams
-    if (streams.some(st => Math.abs(x - st.x) < st.w * 0.9)) continue;
+    if (streams.some(st => Math.abs(x - st.x) < st.w * 0.85)) continue;
 
     let type = 'pine';
     let tint = 'winter';
     const r = rand();
-    if (x < 1300 || x > 5320) {
+    if (x < wx(1300) || x > wx(5320)) {
       type = r < 0.62 ? 'pineSnow' : (r < 0.78 ? 'bareTree' : (r < 0.9 ? 'bushSnow' : 'rockSnow'));
       tint = 'winter';
-    } else if (x < 2680) {
+    } else if (x < wx(2680)) {
       type = r < 0.46 ? 'leafTree' : (r < 0.64 ? 'flower' : (r < 0.82 ? 'bush' : 'rock'));
       tint = 'spring';
-    } else if (x < 3940) {
+    } else if (x < wx(3940)) {
       type = r < 0.36 ? 'pineGreen' : (r < 0.64 ? 'leafTree' : (r < 0.82 ? 'bush' : (r < 0.92 ? 'flower' : 'rock')));
       tint = 'summer';
     } else {
@@ -195,14 +201,14 @@ function mixHex(a, b, t) {
 function getGroundColor(x) {
   const stops = [
     [0, '#8e8ea8'],
-    [1080, '#8f92aa'],
-    [1460, '#6fad60'],
-    [2600, '#72b45d'],
-    [3400, '#79ae57'],
-    [3850, '#8c835e'],
-    [4500, '#8e7757'],
-    [5050, '#747589'],
-    [5460, '#8f92ab'],
+    [wx(1080), '#8f92aa'],
+    [wx(1460), '#6fad60'],
+    [wx(2600), '#72b45d'],
+    [wx(3400), '#79ae57'],
+    [wx(3850), '#8c835e'],
+    [wx(4500), '#8e7757'],
+    [wx(5050), '#747589'],
+    [wx(5460), '#8f92ab'],
     [WORLD_W, '#8c8da6']
   ];
   for (let i = 0; i < stops.length - 1; i++) {
@@ -216,10 +222,10 @@ function getGroundColor(x) {
 }
 
 function getPathColor(x) {
-  if (x < 1200 || x > 5380) return '#7c7d96';
-  if (x < 2680) return '#b69870';
-  if (x < 3950) return '#c2a475';
-  if (x < 5000) return '#a98a64';
+  if (x < wx(1200) || x > wx(5380)) return '#7c7d96';
+  if (x < wx(2680)) return '#b69870';
+  if (x < wx(3950)) return '#c2a475';
+  if (x < wx(5000)) return '#a98a64';
   return '#7d7887';
 }
 
@@ -252,22 +258,56 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
     ctx.fillRect(x, -200, stripe + 1, WORLD_H + 400);
   }
 
-  // Subtle ground patches / tufts / snow drifts
-  for (let gx = Math.floor(leftEdge / 90) * 90; gx < rightEdge; gx += 90) {
-    const h = Math.sin(gx * 0.13) * 0.5 + 0.5;
-    const gy = 80 + ((gx * 37) % 560);
-    if (gx < 1300 || gx > 5320) {
-      ctx.fillStyle = 'rgba(225, 232, 248, 0.22)';
-      ctx.fillRect(gx, gy, 34 + h * 26, 8);
-      ctx.fillRect(gx + 8, gy - 4, 18 + h * 12, 4);
-    } else if (gx > 3900 && gx < 5000) {
-      ctx.fillStyle = 'rgba(210, 140, 62, 0.26)';
-      ctx.fillRect(gx, gy, 6, 4);
-      ctx.fillRect(gx + 22, gy + 18, 6, 4);
-    } else {
-      ctx.fillStyle = 'rgba(65, 118, 52, 0.25)';
-      ctx.fillRect(gx, gy, 4, 8);
-      ctx.fillRect(gx + 6, gy + 2, 4, 6);
+  // Rich speckled pixel-art ground grain, snow drifts, pebbles, clover & autumn leaves
+  const gStep = 64;
+  for (let gx = Math.floor(leftEdge / gStep) * gStep; gx < rightEdge; gx += gStep) {
+    for (let row = 0; row < 10; row++) {
+      const seed = Math.sin(gx * 0.071 + row * 12.9898) * 43758.5453;
+      const frac = seed - Math.floor(seed);
+      const px = Math.round(gx + (frac * (gStep - 8)));
+      const py = Math.round(-60 + row * 82 + (Math.sin(gx * 0.19 + row * 2.3) * 26));
+      if (px < wx(1300) || px > wx(5320)) {
+        // Winter: soft snow drift patches + tiny dark stone/twig specks + crisp snow highlights
+        if (frac > 0.68) {
+          ctx.fillStyle = 'rgba(232, 240, 255, 0.34)';
+          ctx.fillRect(px, py, 26 + Math.round(frac * 22), 7);
+          ctx.fillRect(px + 6, py - 3, 14 + Math.round(frac * 10), 4);
+        }
+        if (frac < 0.35) {
+          ctx.fillStyle = 'rgba(72, 68, 86, 0.38)';
+          ctx.fillRect(px, py + 4, 3, 3);
+          ctx.fillRect(px + 2, py + 2, 2, 2);
+        } else if (frac > 0.48 && frac < 0.78) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillRect(px + 8, py + 2, 3, 3);
+        }
+      } else if (px > wx(3900) && px < wx(5000)) {
+        // Autumn: warm fallen leaves, twigs & earthy speckles
+        if (frac < 0.42) {
+          ctx.fillStyle = frac < 0.2 ? 'rgba(196, 98, 44, 0.55)' : 'rgba(224, 168, 66, 0.5)';
+          ctx.fillRect(px, py, 5, 3);
+          ctx.fillStyle = 'rgba(255, 224, 130, 0.4)';
+          ctx.fillRect(px + 1, py, 2, 2);
+        } else if (frac > 0.75) {
+          ctx.fillStyle = 'rgba(84, 52, 34, 0.35)';
+          ctx.fillRect(px, py + 4, 4, 2);
+        }
+      } else {
+        // Spring / Summer: subtle grass blades, lighter turf patches & tiny meadow pebbles
+        if (frac > 0.72) {
+          ctx.fillStyle = 'rgba(130, 196, 96, 0.24)';
+          ctx.fillRect(px, py, 22, 6);
+        }
+        if (frac < 0.45) {
+          ctx.fillStyle = 'rgba(46, 96, 44, 0.38)';
+          ctx.fillRect(px, py, 2, 6);
+          ctx.fillRect(px + 4, py + 2, 2, 5);
+        }
+        if (frac > 0.84) {
+          ctx.fillStyle = (row % 2 === 0) ? 'rgba(255, 232, 128, 0.75)' : 'rgba(255, 160, 190, 0.7)';
+          ctx.fillRect(px + 6, py, 3, 3);
+        }
+      }
     }
   }
 
@@ -326,10 +366,11 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
   for (const st of world.stations) {
     if (st.x < leftEdge - 80 || st.x > rightEdge + 80) continue;
     const isDone = completedMonths.has(st.index);
+    const isSpecial = !!(config.months[st.index] && config.months[st.index].isSpecial);
     const thumb = thumbImages.get(st.index) || null;
     items.push({
       y: st.chestY + 12,
-      draw: () => drawChestStation(ctx, st, isDone, thumb, time, tourMode && st.index <= activeTourIdx, getMonthUpper(config, st.index))
+      draw: () => drawChestStation(ctx, st, isDone, thumb, time, tourMode && st.index <= activeTourIdx, getMonthUpper(config, st.index), isSpecial)
     });
   }
 
@@ -394,12 +435,12 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
             bx = facing >= 0 ? backX : frontX;
             by = coupleY - (facing >= 0 ? 110 : 94);
             speakerLabel = c1.name || '';
-            accent = c1.top || '#3e7f7c';
+            accent = '#2b6cb0'; // Mavi (erkek)
           } else if (speechSpeaker === 'p2') {
             bx = facing >= 0 ? frontX : backX;
             by = coupleY - (facing >= 0 ? 94 : 110);
             speakerLabel = c2.name || '';
-            accent = c2.top || '#ea7aa2';
+            accent = '#d63b7a'; // Pembe (kız)
           }
           drawSpeechBubble(ctx, bx, by, speechText, speakerLabel, accent);
         }
@@ -563,9 +604,9 @@ export function renderWorld(ctx, world, state, viewW, viewH, time) {
   }
 
   // 7. Screen-space atmospheric biome tint & weather (snow, autumn leaves, November rain)
-  const inWinter = camX < 1320 || camX > 5280;
-  const inAutumn = camX >= 3900 && camX <= 5000;
-  const inRain = camX >= 4920 && camX <= 5440;
+  const inWinter = camX < wx(1320) || camX > wx(5280);
+  const inAutumn = camX >= wx(3900) && camX <= wx(5000);
+  const inRain = camX >= wx(4920) && camX <= wx(5440);
 
   if (inWinter) {
     ctx.fillStyle = 'rgba(22, 26, 58, 0.14)';
@@ -647,35 +688,86 @@ function drawPath(ctx, left, right, world) {
     ctx.stroke();
   }
 
-  // Roadside pebbles, snow mounds, and grass/leaf tufts for rich RPG detail
-  const detStep = 44;
+  // Roadside cobblestones, pebbles, wildflowers, mushrooms, snow mounds & leaf piles for rich RPG detail
+  const detStep = 34;
   const d0 = Math.max(80, Math.floor(left / detStep) * detStep);
   for (let x = d0; x < x1; x += detStep) {
     const py = getPathY(x);
     const side = ((x / detStep) % 2 === 0) ? -1 : 1;
-    const jitter = Math.sin(x * 0.17) * 6;
+    const jitter = Math.sin(x * 0.19) * 7;
     const ry = py + side * (36 + jitter);
-    if (x < 1260 || x > 5340) {
-      ctx.fillStyle = 'rgba(232, 240, 255, 0.55)';
-      ctx.fillRect(x, ry, 10, 4);
-      ctx.fillRect(x + 2, ry - 2, 6, 2);
-    } else if (x > 3920 && x < 5000) {
-      ctx.fillStyle = (x % 88 === 0) ? '#d66d3c' : '#e8b24f';
-      ctx.fillRect(x, ry, 5, 3);
-      ctx.fillRect(x + 12, py - side * 34, 4, 3);
-    } else {
-      ctx.fillStyle = '#477d42';
-      ctx.fillRect(x, ry, 3, 6);
-      ctx.fillRect(x + 4, ry + 1, 3, 5);
-      if (x % 132 === 0) {
-        ctx.fillStyle = (x % 264 === 0) ? '#ff88a8' : '#ffe478';
-        ctx.fillRect(x + 2, ry - 2, 4, 4);
-      }
+    const hash = Math.abs(Math.sin(x * 12.9898) * 43758.5453) % 1;
+
+    // Multi-toned cobblestones along the road surface
+    if (hash > 0.25) {
+      const stoneX = x + Math.round((hash - 0.5) * 14);
+      const stoneY = py + Math.round((Math.cos(x * 0.31) * 16));
+      ctx.fillStyle = 'rgba(30, 22, 34, 0.18)';
+      ctx.fillRect(stoneX - 1, stoneY + 1, 9, 5);
+      ctx.fillStyle = x < wx(1260) || x > wx(5340) ? 'rgba(225, 238, 255, 0.34)' : 'rgba(255, 248, 228, 0.26)';
+      ctx.fillRect(stoneX, stoneY, 8, 4);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(stoneX + 1, stoneY, 4, 2);
     }
-    // Tiny path cobble stone
-    if (x % 66 === 0) {
-      ctx.fillStyle = 'rgba(255, 250, 235, 0.22)';
-      ctx.fillRect(x + 6, py + side * 11, 6, 4);
+
+    if (x < wx(1260) || x > wx(5340)) {
+      // Layered snow drifts & icy pebbles
+      ctx.fillStyle = 'rgba(182, 204, 235, 0.52)';
+      ctx.fillRect(x - 1, ry + 2, 13, 4);
+      ctx.fillStyle = 'rgba(242, 248, 255, 0.78)';
+      ctx.fillRect(x, ry, 11, 4);
+      ctx.fillRect(x + 2, ry - 2, 7, 2);
+      if (hash > 0.65) {
+        ctx.fillStyle = '#9aa8c2';
+        ctx.fillRect(x + 14, py - side * 32, 5, 3);
+        ctx.fillStyle = '#eef5ff';
+        ctx.fillRect(x + 14, py - side * 33, 5, 2);
+      }
+    } else if (x > wx(3920) && x < wx(5000)) {
+      // Layered autumn fallen leaf clusters & tiny acorns/mushrooms
+      ctx.fillStyle = (x % 68 === 0) ? '#c95a2a' : '#e0a038';
+      ctx.fillRect(x, ry, 6, 3);
+      ctx.fillStyle = '#ffd175';
+      ctx.fillRect(x + 1, ry, 2, 2);
+      ctx.fillStyle = '#a33e2b';
+      ctx.fillRect(x + 9, py - side * 34, 5, 3);
+      if (hash > 0.78) {
+        // Tiny red-capped pixel mushroom
+        ctx.fillStyle = '#e8dcc8';
+        ctx.fillRect(x + 16, ry + 2, 2, 3);
+        ctx.fillStyle = '#d9483b';
+        ctx.fillRect(x + 14, ry, 6, 3);
+        ctx.fillStyle = '#fff5e6';
+        ctx.fillRect(x + 15, ry + 1, 1, 1);
+        ctx.fillRect(x + 18, ry, 1, 1);
+      }
+    } else {
+      // Layered grass blades, clovers & multi-pixel wildflowers
+      ctx.fillStyle = '#2d5c2e';
+      ctx.fillRect(x - 1, ry + 2, 8, 5);
+      ctx.fillStyle = '#4c8f46';
+      ctx.fillRect(x, ry, 2, 6);
+      ctx.fillRect(x + 3, ry + 1, 2, 5);
+      ctx.fillRect(x + 6, ry + 2, 2, 4);
+      ctx.fillStyle = '#7ad46a';
+      ctx.fillRect(x, ry, 1, 2);
+      ctx.fillRect(x + 3, ry + 1, 1, 2);
+      if (hash > 0.55) {
+        const fc = hash > 0.8 ? '#ff7ea6' : (hash > 0.67 ? '#ffe478' : '#b79cff');
+        ctx.fillStyle = fc;
+        ctx.fillRect(x + 1, ry - 3, 5, 4);
+        ctx.fillStyle = '#fff9d6';
+        ctx.fillRect(x + 3, ry - 2, 2, 2);
+      }
+      // Subtle moss stone along border
+      if (hash < 0.22) {
+        ctx.fillStyle = '#5c6375';
+        ctx.fillRect(x + 10, py - side * 31, 7, 4);
+        ctx.fillStyle = '#8b95ab';
+        ctx.fillRect(x + 11, py - side * 31, 4, 2);
+        ctx.fillStyle = '#4f9c54';
+        ctx.fillRect(x + 10, py - side * 32, 3, 2);
+      }
     }
   }
 }
@@ -763,75 +855,206 @@ function drawBridge(ctx, cx, cy, w) {
   }
 }
 
-function drawChestStation(ctx, st, isDone, thumbImg, time, isTourHighlight, customLabel) {
+function drawChestStation(ctx, st, isDone, thumbImg, time, isTourHighlight, customLabel, isSpecial = false) {
   const { x, chestY } = st;
   const label = customLabel || st.label;
   const bob = Math.sin(time * 2.4 + st.index) * 1.5;
 
-  // Stone platform
-  ctx.fillStyle = '#272235';
-  ctx.beginPath();
-  ctx.ellipse(x, chestY + 12, 34, 15, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#8b8ca0';
-  ctx.beginPath();
-  ctx.ellipse(x, chestY + 10, 30, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Special month: Grand unmistakable beacon, pillars, halo rings, sparkles & royal chest!
+  if (isSpecial) {
+    const pulse = 0.88 + Math.sin(time * 3.0 + st.index) * 0.12;
+    const fastPulse = 0.5 + 0.5 * Math.sin(time * 5.2 + st.index);
 
-  // Glowing aura (violet for unopened, soft gold for completed)
-  const auraR = 54 + Math.sin(time * 3 + st.index) * 7;
-  const g = ctx.createRadialGradient(x, chestY - 8, 6, x, chestY - 8, auraR);
-  if (isDone) {
-    g.addColorStop(0, 'rgba(255, 224, 130, 0.55)');
-    g.addColorStop(1, 'rgba(255, 200, 90, 0)');
-  } else {
-    g.addColorStop(0, 'rgba(210, 140, 255, 0.72)');
-    g.addColorStop(0.5, 'rgba(165, 110, 255, 0.25)');
-    g.addColorStop(1, 'rgba(140, 90, 255, 0)');
+    // Tall vertical skyward beacon pillar of golden-emerald light
+    const beamGrad = ctx.createLinearGradient(x, chestY - 210, x, chestY + 12);
+    beamGrad.addColorStop(0, 'rgba(255, 240, 160, 0)');
+    beamGrad.addColorStop(0.35, 'rgba(255, 224, 110, 0.18)');
+    beamGrad.addColorStop(0.75, 'rgba(130, 255, 195, 0.24)');
+    beamGrad.addColorStop(1, 'rgba(255, 240, 150, 0.42)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(Math.round(x - 26 * pulse), Math.round(chestY - 210), Math.round(52 * pulse), 222);
+    ctx.fillStyle = 'rgba(255, 252, 210, 0.22)';
+    ctx.fillRect(Math.round(x - 8), Math.round(chestY - 190), 16, 200);
+
+    // Wide multi-layered radiant aura
+    const outerR = 112 * pulse;
+    const sg = ctx.createRadialGradient(x, chestY - 10, 8, x, chestY - 10, outerR);
+    sg.addColorStop(0, 'rgba(255, 250, 195, 0.92)');
+    sg.addColorStop(0.32, 'rgba(255, 210, 95, 0.52)');
+    sg.addColorStop(0.65, 'rgba(90, 235, 160, 0.22)');
+    sg.addColorStop(1, 'rgba(255, 195, 70, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(x, chestY - 10, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating crisp golden sunbeams
+    ctx.save();
+    ctx.translate(x, chestY - 12);
+    ctx.rotate(time * 0.42 + st.index);
+    for (let r = 0; r < 8; r++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = (r % 2 === 0) ? 'rgba(255, 248, 190, 0.26)' : 'rgba(130, 255, 190, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-8, -82 * pulse);
+      ctx.lineTo(8, -82 * pulse);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Pulsing enchanted ground rune rings
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 224, 102, ${0.55 + fastPulse * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, chestY + 11, 44 + Math.sin(time * 2.5) * 4, 19 + Math.sin(time * 2.5) * 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(110, 240, 165, ${0.45 + (1 - fastPulse) * 0.35})`;
+    ctx.beginPath();
+    ctx.ellipse(x, chestY + 11, 56 + Math.cos(time * 2.2) * 5, 24 + Math.cos(time * 2.2) * 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Twin ornate golden lantern pillars flanking the special station
+    for (const side of [-1, 1]) {
+      const px = Math.round(x + side * 42);
+      const py = Math.round(chestY + 8);
+      ctx.fillStyle = '#201829';
+      ctx.fillRect(px - 5, py - 24, 10, 26);
+      ctx.fillStyle = '#d4a33b';
+      ctx.fillRect(px - 3, py - 22, 6, 22);
+      ctx.fillStyle = '#fff0a0';
+      ctx.fillRect(px - 2, py - 20, 4, 18);
+      // Glowing crystal top
+      ctx.fillStyle = '#201829';
+      ctx.fillRect(px - 4, py - 32, 8, 9);
+      ctx.fillStyle = side === -1 ? '#ff4d6d' : '#43e08d';
+      ctx.fillRect(px - 2, py - 30, 4, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - 1, py - 29, 2, 2);
+    }
   }
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, chestY - 8, auraR, 0, Math.PI * 2);
-  ctx.fill();
 
-  // Treasure Chest pixel sprite
+  // Stone platform (ornate gold-rimmed marble for special months)
+  ctx.fillStyle = isSpecial ? '#1d2d25' : '#272235';
+  ctx.beginPath();
+  ctx.ellipse(x, chestY + 12, isSpecial ? 39 : 34, isSpecial ? 17 : 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = isSpecial ? '#d9b14a' : '#8b8ca0';
+  ctx.beginPath();
+  ctx.ellipse(x, chestY + 10, isSpecial ? 35 : 30, isSpecial ? 14 : 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (isSpecial) {
+    ctx.fillStyle = '#f5f0dc';
+    ctx.beginPath();
+    ctx.ellipse(x, chestY + 9, 29, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Crisp concentric pixel-stepped aura around chest (violet for unopened, warm gold for completed)
+  const auraPulse = 1 + Math.sin(time * 2.8 + st.index) * 0.06;
+  const ringRadii = [68, 52, 38, 25];
+  const ringAlphas = isDone ? [0.07, 0.11, 0.16, 0.24] : [0.09, 0.14, 0.21, 0.30];
+  for (let i = 0; i < ringRadii.length; i++) {
+    ctx.fillStyle = isDone
+      ? `rgba(255, 224, 128, ${ringAlphas[i]})`
+      : `rgba(195, 138, 255, ${ringAlphas[i]})`;
+    ctx.beginPath();
+    ctx.arc(x, chestY - 8, ringRadii[i] * auraPulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Treasure Chest pixel sprite (Royal Emerald & Crimson Gift Chest for special months!)
   const cx = Math.round(x - 22);
   const cy = Math.round(chestY - 26 + (isDone ? 0 : bob));
   // Outline
   ctx.fillStyle = '#211926';
   ctx.fillRect(cx - 2, cy - 2, 48, 36);
-  // Base wood
-  ctx.fillStyle = '#9c5a2c';
+  // Base wood or festive emerald lacquer
+  ctx.fillStyle = isSpecial ? '#155c37' : '#9c5a2c';
   ctx.fillRect(cx, cy + 12, 44, 20);
-  ctx.fillStyle = '#c47b3f';
+  ctx.fillStyle = isSpecial ? '#238a52' : '#c47b3f';
   ctx.fillRect(cx + 2, cy + 14, 40, 16);
+  if (isSpecial) {
+    // subtle diagonal shine stripe
+    ctx.fillStyle = 'rgba(170, 255, 200, 0.18)';
+    ctx.fillRect(cx + 4, cy + 16, 10, 12);
+    ctx.fillRect(cx + 24, cy + 16, 12, 12);
+  }
   // Lid
   if (isDone) {
-    ctx.fillStyle = '#562f18';
+    ctx.fillStyle = isSpecial ? '#0f3d24' : '#562f18';
     ctx.fillRect(cx, cy + 4, 44, 10);
     ctx.fillStyle = '#ffe27a';
     ctx.fillRect(cx + 6, cy + 8, 32, 6);
-    ctx.fillStyle = '#9c5a2c';
+    ctx.fillStyle = isSpecial ? '#1d7545' : '#9c5a2c';
     ctx.fillRect(cx - 2, cy - 8, 48, 12);
-    ctx.fillStyle = '#d48d48';
+    ctx.fillStyle = isSpecial ? '#2fa363' : '#d48d48';
     ctx.fillRect(cx, cy - 6, 44, 8);
   } else {
-    ctx.fillStyle = '#b46c36';
+    ctx.fillStyle = isSpecial ? '#1b7042' : '#b46c36';
     ctx.fillRect(cx, cy, 44, 14);
-    ctx.fillStyle = '#e09b52';
+    ctx.fillStyle = isSpecial ? '#32a867' : '#e09b52';
     ctx.fillRect(cx + 2, cy + 2, 40, 8);
   }
-  // Gold straps & lock
-  ctx.fillStyle = '#f2c44d';
+  // Straps & lock (crimson satin ribbon + gold trim for special months!)
+  ctx.fillStyle = isSpecial ? '#f5cf58' : '#f2c44d';
   ctx.fillRect(cx + 8, cy + (isDone ? 12 : 0), 5, isDone ? 20 : 32);
   ctx.fillRect(cx + 31, cy + (isDone ? 12 : 0), 5, isDone ? 20 : 32);
-  ctx.fillStyle = '#fff0a0';
-  ctx.fillRect(cx + 18, cy + 11, 8, 9);
-  ctx.fillStyle = '#211926';
-  ctx.fillRect(cx + 20, cy + 14, 4, 3);
+  if (isSpecial) {
+    // Festive crimson vertical center ribbon + horizontal lid band
+    ctx.fillStyle = '#d62839';
+    ctx.fillRect(cx + 18, cy + (isDone ? 12 : 0), 8, isDone ? 20 : 32);
+    ctx.fillStyle = '#ff5c7a';
+    ctx.fillRect(cx + 20, cy + (isDone ? 12 : 0), 3, isDone ? 20 : 32);
+    ctx.fillStyle = '#d62839';
+    ctx.fillRect(cx, cy + 12, 44, 4);
+    // Gold lock with glowing ruby gem
+    ctx.fillStyle = '#211926';
+    ctx.fillRect(cx + 17, cy + 10, 10, 11);
+    ctx.fillStyle = '#ffe074';
+    ctx.fillRect(cx + 18, cy + 11, 8, 9);
+    ctx.fillStyle = '#e62e4d';
+    ctx.fillRect(cx + 20, cy + 13, 4, 4);
+    ctx.fillStyle = '#ffd1dc';
+    ctx.fillRect(cx + 20, cy + 13, 2, 2);
+  } else {
+    ctx.fillStyle = '#fff0a0';
+    ctx.fillRect(cx + 18, cy + 11, 8, 9);
+    ctx.fillStyle = '#211926';
+    ctx.fillRect(cx + 20, cy + 14, 4, 3);
+  }
 
-  // Sparkle pixels around unopened chest
-  if (!isDone) {
+  // Floating Golden Crown / Star above special month chest
+  if (isSpecial) {
+    const crownY = Math.round(cy - 22 + Math.sin(time * 3.5 + st.index) * 3);
+    ctx.fillStyle = '#211926';
+    ctx.fillRect(x - 10, crownY - 6, 20, 12);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(x - 8, crownY - 2, 16, 6);
+    ctx.fillRect(x - 8, crownY - 6, 4, 4);
+    ctx.fillRect(x - 2, crownY - 8, 4, 6);
+    ctx.fillRect(x + 4, crownY - 6, 4, 4);
+    ctx.fillStyle = '#ff4d6d';
+    ctx.fillRect(x - 1, crownY - 1, 2, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 1, crownY - 7, 2, 2);
+
+    // Rising sparkling light motes & orbiting 4-point pixel stars
+    for (let i = 0; i < 8; i++) {
+      const a = time * 2.0 + i * (Math.PI / 4) + st.index;
+      const sx = Math.round(x + Math.cos(a) * (36 + (i % 2) * 10));
+      const sy = Math.round(chestY - 18 + Math.sin(a * 1.4) * 24 - ((time * 18 + i * 11) % 36));
+      ctx.fillStyle = i % 3 === 0 ? '#fff6a6' : (i % 3 === 1 ? '#7affc2' : '#ff99b8');
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  } else if (!isDone) {
+    // Sparkle pixels around unopened normal chest
     ctx.fillStyle = '#fff7c4';
     for (let i = 0; i < 4; i++) {
       const a = time * 2.2 + i * 1.57 + st.index;
@@ -883,14 +1106,40 @@ function drawChestStation(ctx, st, isDone, thumbImg, time, isTourHighlight, cust
 
   // Month label badge below pedestal
   ctx.save();
-  ctx.font = '400 12px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#1b1526';
-  ctx.strokeText(label, x, chestY + 24);
-  ctx.fillStyle = isDone ? '#8ef0c0' : '#ffffff';
-  ctx.fillText(label, x, chestY + 24);
+  if (isSpecial) {
+    ctx.font = '400 12px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
+    const tw = Math.max(66, Math.ceil(ctx.measureText(label).width) + 20);
+    const bx = Math.round(x - tw / 2);
+    const by = Math.round(chestY + 21);
+    // Gold & emerald ornate nameplate
+    ctx.fillStyle = '#1b1526';
+    ctx.fillRect(bx - 2, by - 2, tw + 4, 21);
+    ctx.fillStyle = '#d9a432';
+    ctx.fillRect(bx, by, tw, 17);
+    ctx.fillStyle = '#144d2e';
+    ctx.fillRect(bx + 2, by + 2, tw - 4, 13);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff1a8';
+    ctx.fillText(label, x, by + 9);
+
+    // Tiny "★ ÖZEL AY ★" ribbon tag underneath
+    ctx.font = '400 8px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#1b1526';
+    ctx.strokeText('★ ÖZEL AY ★', x, by + 25);
+    ctx.fillStyle = '#ffd85b';
+    ctx.fillText('★ ÖZEL AY ★', x, by + 25);
+  } else {
+    ctx.font = '400 12px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#1b1526';
+    ctx.strokeText(label, x, chestY + 24);
+    ctx.fillStyle = isDone ? '#8ef0c0' : '#ffffff';
+    ctx.fillText(label, x, chestY + 24);
+  }
   ctx.restore();
 }
 
@@ -953,15 +1202,13 @@ function drawSpeechBubble(ctx, x, y, text, speakerName = '', accentColor = '#251
   ctx.fillRect(bx, by, bw, bh);
   ctx.strokeRect(bx, by, bw, bh);
 
-  // Top color accent strip showing who is speaking
+  // Speaker name without header strip
   if (hasLabel) {
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(bx + 2, by + 2, bw - 4, 4);
     ctx.font = '400 10px "Tiny5", "Press Start 2P", "Pixelify Sans", monospace';
     ctx.fillStyle = accentColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(speakerName, x, by + 13);
+    ctx.fillText(speakerName, x, by + 11);
   }
 
   // Tail pointing straight down to the speaker
@@ -1023,155 +1270,316 @@ function drawProp(ctx, p, time) {
     case 'pineSnow':
     case 'pineGreen': {
       const snow = type === 'pineSnow';
-      // Soft ground shadow
-      ctx.fillStyle = 'rgba(18,14,32,0.28)';
-      ctx.beginPath(); ctx.ellipse(0, 4, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-      // Bark-textured trunk
-      ctx.fillStyle = '#241a24'; ctx.fillRect(-6, -12, 12, 16);
-      ctx.fillStyle = '#6f4830'; ctx.fillRect(-4, -10, 8, 13);
-      ctx.fillStyle = '#8b5c3d'; ctx.fillRect(-2, -10, 3, 12);
-      // 4 layered scalloped pixel tiers
-      const leaf = snow ? '#31565a' : '#2f6e45';
-      const mid = snow ? '#457075' : '#439058';
-      const hi = snow ? '#dce8f8' : '#65bc6d';
-      const tiers = [[-32, -10, 64, 22], [-26, -28, 52, 22], [-18, -46, 36, 22], [-10, -60, 20, 18]];
-      for (const [tx, ty, tw, th] of tiers) {
-        ctx.fillStyle = '#1f1b2b';
-        ctx.beginPath(); ctx.moveTo(tx - 3, ty + th); ctx.lineTo(0, ty - 4); ctx.lineTo(tx + tw + 3, ty + th); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = leaf;
-        ctx.beginPath(); ctx.moveTo(tx, ty + th - 2); ctx.lineTo(0, ty); ctx.lineTo(tx + tw, ty + th - 2); ctx.closePath(); ctx.fill();
-        // Mid foliage band
+      // Soft elliptical ground shadow with dark core
+      ctx.fillStyle = 'rgba(18,14,32,0.22)';
+      ctx.beginPath(); ctx.ellipse(0, 5, 29, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(18,14,32,0.20)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Detailed bark trunk with flared roots & grain fissures
+      ctx.fillStyle = '#1e1622';
+      ctx.fillRect(-7, -14, 14, 18);
+      ctx.fillRect(-10, -1, 20, 6);
+      ctx.fillStyle = '#4e3120';
+      ctx.fillRect(-5, -12, 10, 15);
+      ctx.fillStyle = '#734a31';
+      ctx.fillRect(-4, -12, 6, 14);
+      ctx.fillStyle = '#996a48';
+      ctx.fillRect(-3, -12, 2, 13);
+      ctx.fillStyle = '#2e1b10';
+      ctx.fillRect(1, -9, 2, 4);
+      ctx.fillRect(-2, -4, 1, 3);
+      ctx.fillRect(-8, 1, 3, 2);
+      ctx.fillRect(6, 1, 3, 2);
+
+      // 6 handcrafted overlapping pixel-stepped evergreen bough tiers (zero flat triangles!)
+      const deep = snow ? '#163033' : '#163d24';
+      const dark = snow ? '#1f4246' : '#1f5432';
+      const mid  = snow ? '#2e5d61' : '#317a47';
+      const lit  = snow ? '#478085' : '#4fa35f';
+      const tip  = snow ? '#72a8a8' : '#7dd17a';
+      const boughs = [
+        { y: -12, w: 30, h: 12 },
+        { y: -22, w: 26, h: 12 },
+        { y: -33, w: 22, h: 12 },
+        { y: -43, w: 17, h: 11 },
+        { y: -53, w: 12, h: 11 },
+        { y: -62, w: 7,  h: 10 },
+      ];
+      const sway = Math.round(Math.sin(time * 1.1 + p.x * 0.04) * 0.8);
+      for (let bi = 0; bi < boughs.length; bi++) {
+        const b = boughs[bi];
+        const sw = bi >= 2 ? sway : 0;
+        const bx = sw;
+        const w = b.w;
+        const y = b.y;
+        // Dark pixel-stepped silhouette
+        ctx.fillStyle = '#191423';
+        ctx.fillRect(bx - w - 2, y + 6, w * 2 + 4, 7);
+        ctx.fillRect(bx - Math.round(w * 0.82) - 2, y + 2, Math.round(w * 1.64) + 4, 6);
+        ctx.fillRect(bx - Math.round(w * 0.56) - 2, y - 2, Math.round(w * 1.12) + 4, 6);
+        ctx.fillRect(bx - Math.round(w * 0.28) - 1, y - 6, Math.round(w * 0.56) + 2, 5);
+        // Deep underside shadow & jagged hanging needle tufts
+        ctx.fillStyle = deep;
+        ctx.fillRect(bx - w, y + 8, w * 2, 4);
+        for (let nx = -w + 2; nx < w - 1; nx += 5) {
+          ctx.fillRect(bx + nx, y + 11, 3, 2);
+        }
+        // Main dark needle body
+        ctx.fillStyle = dark;
+        ctx.fillRect(bx - w, y + 6, w * 2, 4);
+        ctx.fillRect(bx - Math.round(w * 0.82), y + 2, Math.round(w * 1.64), 5);
+        ctx.fillRect(bx - Math.round(w * 0.56), y - 2, Math.round(w * 1.12), 5);
+        ctx.fillRect(bx - Math.round(w * 0.28), y - 5, Math.round(w * 0.56), 4);
+        // Mid-tone needle clusters (stepped & asymmetric)
         ctx.fillStyle = mid;
-        ctx.beginPath(); ctx.moveTo(tx + 5, ty + th - 6); ctx.lineTo(0, ty + 2); ctx.lineTo(tx + tw - 8, ty + th - 6); ctx.closePath(); ctx.fill();
-        // Crisp pixel highlights or snow caps
-        ctx.fillStyle = hi;
-        ctx.fillRect(Math.round(tx * 0.55), ty + 4, Math.round(tw * 0.42), 5);
-        ctx.fillRect(Math.round(tx * 0.35), ty + 1, Math.round(tw * 0.25), 3);
+        ctx.fillRect(bx - Math.round(w * 0.88), y + 5, Math.round(w * 1.35), 4);
+        ctx.fillRect(bx - Math.round(w * 0.68), y + 1, Math.round(w * 1.15), 4);
+        ctx.fillRect(bx - Math.round(w * 0.42), y - 2, Math.round(w * 0.78), 3);
+        // Sunlit needle tips on left/top ridges
+        ctx.fillStyle = lit;
+        for (let tx = -Math.round(w * 0.78); tx < Math.round(w * 0.55); tx += 6) {
+          ctx.fillRect(bx + tx, y + 3, 3, 2);
+        }
+        ctx.fillRect(bx - Math.round(w * 0.5), y, Math.round(w * 0.65), 2);
+        ctx.fillStyle = tip;
+        ctx.fillRect(bx - Math.round(w * 0.35), y - 1, 3, 2);
+        ctx.fillRect(bx - Math.round(w * 0.68), y + 4, 2, 2);
+
+        // Layered natural snow cushions for winter pines
         if (snow) {
+          ctx.fillStyle = '#a8bddb';
+          ctx.fillRect(bx - w + 1, y + 6, Math.round(w * 0.42), 2);
+          ctx.fillRect(bx + Math.round(w * 0.18), y + 6, Math.round(w * 0.5), 2);
+          ctx.fillStyle = '#dbe7f8';
+          ctx.fillRect(bx - Math.round(w * 0.82), y + 2, Math.round(w * 0.55), 3);
+          ctx.fillRect(bx + Math.round(w * 0.1), y + 3, Math.round(w * 0.52), 3);
+          ctx.fillRect(bx - Math.round(w * 0.45), y - 2, Math.round(w * 0.75), 3);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(tx * 0.45), ty + 2, 7, 3);
-          ctx.fillRect(Math.round(-tx * 0.25), ty + 8, 6, 3);
+          ctx.fillRect(bx - Math.round(w * 0.72), y + 1, Math.round(w * 0.36), 2);
+          ctx.fillRect(bx - Math.round(w * 0.32), y - 3, Math.round(w * 0.42), 2);
+          ctx.fillRect(bx + Math.round(w * 0.22), y + 2, 4, 2);
+          // Tiny hanging frost crystal dot
+          if (bi < 3) {
+            ctx.fillStyle = '#eef6ff';
+            ctx.fillRect(bx - w + 4, y + 9, 2, 2);
+            ctx.fillRect(bx + w - 6, y + 8, 2, 2);
+          }
         }
       }
+      // Crisp pointed spruce treetop spire
+      ctx.fillStyle = '#191423';
+      ctx.fillRect(sway - 3, -72, 6, 10);
+      ctx.fillStyle = snow ? '#eef5ff' : mid;
+      ctx.fillRect(sway - 2, -70, 4, 8);
+      ctx.fillStyle = snow ? '#ffffff' : tip;
+      ctx.fillRect(sway - 1, -71, 2, 4);
       break;
     }
     case 'bareTree': {
-      ctx.fillStyle = 'rgba(18,14,32,0.22)';
-      ctx.beginPath(); ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#2a2232';
-      ctx.fillRect(-5, -46, 10, 48);
-      ctx.fillStyle = '#7e6f7a';
-      ctx.fillRect(-3, -44, 6, 44);
-      ctx.fillStyle = '#a0919c';
-      ctx.fillRect(-2, -44, 2, 42);
-      ctx.fillStyle = '#6c5d69';
-      ctx.fillRect(-18, -34, 16, 4);
-      ctx.fillRect(3, -26, 16, 4);
-      ctx.fillRect(-13, -18, 11, 3);
-      ctx.fillStyle = '#e5edf8';
-      ctx.fillRect(-17, -36, 11, 2);
-      ctx.fillRect(5, -28, 11, 2);
+      ctx.fillStyle = 'rgba(18,14,32,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Birch-style knotted trunk with flared roots
+      ctx.fillStyle = '#221c2a';
+      ctx.fillRect(-6, -50, 12, 54);
+      ctx.fillRect(-10, -2, 20, 6);
+      ctx.fillStyle = '#7b707d';
+      ctx.fillRect(-4, -48, 8, 50);
+      ctx.fillStyle = '#c4bcc7';
+      ctx.fillRect(-3, -48, 5, 48);
+      ctx.fillStyle = '#ebe5ed';
+      ctx.fillRect(-3, -47, 2, 46);
+      // Birch bark horizontal dark notches
+      ctx.fillStyle = '#332938';
+      ctx.fillRect(-2, -42, 4, 2);
+      ctx.fillRect(0, -32, 3, 2);
+      ctx.fillRect(-3, -21, 5, 2);
+      ctx.fillRect(-1, -11, 4, 2);
+      // Natural forked branching limbs & delicate pixel twigs
+      const branches = [
+        [-22, -40, 18, 4], [-26, -45, 9, 3], [-16, -47, 3, 6],
+        [4, -32, 18, 4], [18, -38, 9, 3], [11, -39, 3, 6],
+        [-16, -24, 12, 3], [-21, -28, 7, 2],
+        [3, -44, 14, 3], [14, -49, 8, 2]
+      ];
+      for (const [bx, by, bw, bh] of branches) {
+        ctx.fillStyle = '#221c2a';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = '#8b7f8d';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#edf3fc';
+        ctx.fillRect(bx, by - 1, Math.max(2, bw - 2), 2);
+      }
       break;
     }
     case 'leafTree':
     case 'autumnTree': {
       const isAut = type === 'autumnTree';
-      const dark = isAut ? ['#8f3f21', '#9c601e', '#7f2a22'][p.variant || 0] : '#295e35';
+      const deep = isAut ? ['#5e2412', '#693c10', '#541814'][p.variant || 0] : '#173d21';
+      const dark = isAut ? ['#8f3f21', '#9c601e', '#7f2a22'][p.variant || 0] : '#265c32';
       const c1 = isAut ? ['#c46233', '#d48d33', '#b34638'][p.variant || 0] : '#3f8a4c';
       const c2 = isAut ? ['#e88a48', '#f0b84f', '#d9694c'][p.variant || 0] : '#63b85e';
-      const hi = isAut ? ['#ffb46e', '#ffe07a', '#f29577'][p.variant || 0] : '#90dc74';
+      const hi = isAut ? ['#ffc27a', '#ffe88a', '#f5a184'][p.variant || 0] : '#9be882';
       const sway = Math.round(Math.sin(time * 1.4 + p.x * 0.03) * 1.1);
-      ctx.fillStyle = 'rgba(18,14,32,0.26)';
-      ctx.beginPath(); ctx.ellipse(0, 4, 25, 9, 0, 0, Math.PI * 2); ctx.fill();
-      // Bark-textured trunk + roots
-      ctx.fillStyle = '#231926';
-      ctx.fillRect(-7, -20, 14, 24);
-      ctx.fillRect(-10, -2, 20, 6);
-      ctx.fillStyle = '#6f482e';
-      ctx.fillRect(-5, -18, 10, 20);
-      ctx.fillStyle = '#926444';
-      ctx.fillRect(-3, -18, 4, 19);
-      // Multi-lobed pixel canopy (no flat box!)
+      // Layered ground shadow
+      ctx.fillStyle = 'rgba(18,14,32,0.20)';
+      ctx.beginPath(); ctx.ellipse(0, 5, 29, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(18,14,32,0.18)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Bark-textured trunk + flared gnarled roots + branch forks
+      ctx.fillStyle = '#1f1622';
+      ctx.fillRect(-8, -24, 16, 28);
+      ctx.fillRect(-13, -3, 26, 7);
+      ctx.fillStyle = '#4f301e';
+      ctx.fillRect(-6, -22, 12, 24);
+      ctx.fillStyle = '#73492e';
+      ctx.fillRect(-4, -22, 7, 23);
+      ctx.fillStyle = '#996a48';
+      ctx.fillRect(-3, -21, 3, 21);
+      // Bark knot, ridges & root shading
+      ctx.fillStyle = '#331e11';
+      ctx.fillRect(1, -15, 2, 5);
+      ctx.fillRect(-3, -7, 2, 4);
+      ctx.fillRect(-10, 0, 4, 2);
+      ctx.fillRect(7, 0, 4, 2);
+
+      // Organic multi-cluster pixel-art canopy (rounded overlapping puffs — zero boxy edges!)
+      const puffs = [
+        [-16, -34, 12], [16, -34, 12],
+        [-19, -44, 13], [19, -44, 12],
+        [-9, -52, 14],  [10, -51, 13],
+        [0, -58, 12],   [0, -40, 15],
+        [-6, -30, 10],  [7, -30, 10]
+      ];
       ctx.save();
       ctx.translate(sway, 0);
-      ctx.fillStyle = '#231926';
-      ctx.fillRect(-28, -46, 56, 26);
-      ctx.fillRect(-22, -58, 44, 42);
-      ctx.fillRect(-12, -63, 24, 10);
-      // Underside shade
+      // Outer crisp dark outline
+      ctx.fillStyle = '#1c1624';
+      for (const [px, py, r] of puffs) {
+        ctx.beginPath(); ctx.arc(px, py, r + 2, 0, Math.PI * 2); ctx.fill();
+      }
+      // Deep underside shadow layer
+      ctx.fillStyle = deep;
+      for (const [px, py, r] of puffs) {
+        ctx.beginPath(); ctx.arc(px, py + 1, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Dark mid foliage shifted slightly upward
       ctx.fillStyle = dark;
-      ctx.fillRect(-25, -36, 50, 14);
-      ctx.fillRect(-20, -24, 40, 6);
-      // Main crown puffs
+      for (const [px, py, r] of puffs) {
+        ctx.beginPath(); ctx.arc(px, py - 1, Math.max(4, r - 1), 0, Math.PI * 2); ctx.fill();
+      }
+      // Main lush foliage body
       ctx.fillStyle = c1;
-      ctx.fillRect(-25, -45, 50, 20);
-      ctx.fillRect(-20, -55, 40, 22);
-      ctx.fillRect(-10, -60, 20, 10);
+      for (const [px, py, r] of puffs) {
+        if (py > -31) continue;
+        ctx.beginPath(); ctx.arc(px - 1, py - 2, Math.max(4, r - 2), 0, Math.PI * 2); ctx.fill();
+      }
       // Bright sunward leaf clusters
       ctx.fillStyle = c2;
-      ctx.fillRect(-20, -50, 26, 15);
-      ctx.fillRect(-8, -58, 18, 10);
-      ctx.fillRect(4, -46, 16, 11);
-      // Tiny sparkling leaf pixels
+      const litPuffs = [[-16, -46, 8], [-9, -54, 9], [0, -60, 8], [9, -52, 7], [-5, -41, 8], [13, -44, 6]];
+      for (const [px, py, r] of litPuffs) {
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Hand-placed micro-leaf stipple highlights & internal shadow pockets
       ctx.fillStyle = hi;
-      ctx.fillRect(-15, -52, 8, 5);
-      ctx.fillRect(-4, -57, 7, 4);
-      ctx.fillRect(6, -47, 5, 4);
-      ctx.fillRect(-18, -38, 4, 3);
+      const dots = [[-14, -50, 4, 3], [-8, -58, 5, 3], [0, -63, 4, 3], [8, -55, 4, 3], [-19, -46, 3, 3], [14, -47, 3, 2], [-3, -44, 4, 2]];
+      for (const [dx, dy, dw, dh] of dots) ctx.fillRect(dx, dy, dw, dh);
+      ctx.fillStyle = deep;
+      const holes = [[-11, -35, 3, 3], [4, -36, 4, 3], [-2, -48, 3, 2], [11, -39, 3, 2]];
+      for (const [dx, dy, dw, dh] of holes) ctx.fillRect(dx, dy, dw, dh);
+      if (isAut) {
+        ctx.fillStyle = c2;
+        ctx.fillRect(-15, 3, 4, 2);
+        ctx.fillRect(11, 5, 4, 2);
+        ctx.fillStyle = hi;
+        ctx.fillRect(-4, 6, 3, 2);
+      }
       ctx.restore();
       break;
     }
     case 'bush':
     case 'bushSnow':
     case 'bushAutumn': {
+      ctx.fillStyle = 'rgba(18,14,32,0.22)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#231c2e';
-      ctx.fillRect(-17, -11, 34, 15);
-      ctx.fillRect(-11, -16, 22, 8);
-      ctx.fillStyle = type === 'bushSnow' ? '#4a6b6e' : (type === 'bushAutumn' ? '#9e5c34' : '#356e3f');
-      ctx.fillRect(-15, -9, 30, 11);
-      ctx.fillRect(-9, -14, 18, 8);
-      ctx.fillStyle = type === 'bushSnow' ? '#dde6f5' : (type === 'bushAutumn' ? '#d49048' : '#63b85e');
-      ctx.fillRect(-12, -10, 22, 5);
-      ctx.fillRect(-6, -13, 12, 4);
+      ctx.fillRect(-18, -12, 36, 16);
+      ctx.fillRect(-12, -17, 24, 8);
+      ctx.fillStyle = type === 'bushSnow' ? '#3a595c' : (type === 'bushAutumn' ? '#7d4423' : '#265430');
+      ctx.fillRect(-16, -10, 32, 12);
+      ctx.fillRect(-10, -15, 20, 8);
+      ctx.fillStyle = type === 'bushSnow' ? '#cfe0f5' : (type === 'bushAutumn' ? '#c97c38' : '#4a9950');
+      ctx.fillRect(-14, -10, 26, 7);
+      ctx.fillRect(-8, -14, 16, 5);
+      ctx.fillStyle = type === 'bushSnow' ? '#f5f9ff' : (type === 'bushAutumn' ? '#f2ba5c' : '#7ad46c');
+      ctx.fillRect(-11, -11, 10, 3);
+      ctx.fillRect(-3, -13, 8, 3);
+      ctx.fillRect(6, -9, 6, 3);
       if (type === 'bush' && p.variant === 1) {
-        ctx.fillStyle = '#ff6b8b';
-        ctx.fillRect(-7, -7, 3, 3); ctx.fillRect(4, -9, 3, 3); ctx.fillRect(1, -4, 3, 3);
+        ctx.fillStyle = '#ff4d79';
+        ctx.fillRect(-8, -7, 3, 3); ctx.fillRect(4, -10, 3, 3); ctx.fillRect(1, -4, 3, 3);
+        ctx.fillStyle = '#ffd1dc';
+        ctx.fillRect(-8, -7, 1, 1); ctx.fillRect(4, -10, 1, 1); ctx.fillRect(1, -4, 1, 1);
       }
       break;
     }
     case 'rock':
     case 'rockSnow': {
-      ctx.fillStyle = 'rgba(18,14,32,0.22)';
-      ctx.beginPath(); ctx.ellipse(0, 3, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(18,14,32,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 3, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#231d2c';
-      ctx.fillRect(-12, -9, 24, 12);
-      ctx.fillRect(-8, -13, 16, 6);
-      ctx.fillStyle = '#6f7386';
-      ctx.fillRect(-10, -7, 20, 8);
-      ctx.fillStyle = '#9aa0b4';
-      ctx.fillRect(-7, -11, 13, 5);
+      ctx.fillRect(-13, -10, 26, 13);
+      ctx.fillRect(-9, -14, 18, 6);
+      // Faceted stone shading
+      ctx.fillStyle = '#535769';
+      ctx.fillRect(-11, -8, 22, 9);
+      ctx.fillStyle = '#757a91';
+      ctx.fillRect(-10, -8, 16, 6);
+      ctx.fillStyle = '#9aa2ba';
+      ctx.fillRect(-8, -12, 13, 5);
+      ctx.fillStyle = '#c4cce0';
+      ctx.fillRect(-6, -11, 7, 2);
+      // Crisp stone crack
+      ctx.fillStyle = '#383a4a';
+      ctx.fillRect(1, -7, 2, 4);
+      ctx.fillRect(3, -5, 2, 2);
       if (type === 'rockSnow') {
         ctx.fillStyle = '#eef4ff';
-        ctx.fillRect(-7, -12, 12, 4);
+        ctx.fillRect(-8, -13, 13, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-6, -13, 8, 2);
       } else {
-        ctx.fillStyle = '#5ca65a';
-        ctx.fillRect(-9, -6, 6, 3);
+        ctx.fillStyle = '#4f9c54';
+        ctx.fillRect(-10, -6, 6, 3);
+        ctx.fillStyle = '#7bd16d';
+        ctx.fillRect(-9, -6, 3, 1);
       }
       break;
     }
     case 'fence': {
+      ctx.fillStyle = 'rgba(18,14,32,0.18)';
+      ctx.fillRect(-28, 3, 56, 4);
       ctx.fillStyle = '#231a24';
-      ctx.fillRect(-26, -14, 8, 18);
-      ctx.fillRect(18, -14, 8, 18);
+      ctx.fillRect(-26, -15, 8, 19);
+      ctx.fillRect(18, -15, 8, 19);
       ctx.fillRect(-28, -11, 56, 5);
       ctx.fillRect(-28, -3, 56, 5);
-      ctx.fillStyle = '#8b5c3d';
-      ctx.fillRect(-24, -12, 4, 14);
-      ctx.fillRect(20, -12, 4, 14);
+      ctx.fillStyle = '#784c30';
+      ctx.fillRect(-24, -13, 4, 15);
+      ctx.fillRect(20, -13, 4, 15);
       ctx.fillRect(-26, -10, 52, 3);
       ctx.fillRect(-26, -2, 52, 3);
-      ctx.fillStyle = '#ad7c58';
+      // Post caps & sunlit wood grain highlights
+      ctx.fillStyle = '#b5845e';
+      ctx.fillRect(-24, -13, 4, 2);
+      ctx.fillRect(20, -13, 4, 2);
       ctx.fillRect(-26, -10, 52, 1);
+      ctx.fillRect(-26, -2, 52, 1);
+      // Tiny iron nail dots
+      ctx.fillStyle = '#383040';
+      ctx.fillRect(-23, -9, 1, 1);
+      ctx.fillRect(21, -9, 1, 1);
+      ctx.fillRect(-23, -1, 1, 1);
+      ctx.fillRect(21, -1, 1, 1);
       break;
     }
     case 'woodpile': {
@@ -1241,70 +1649,154 @@ function drawProp(ctx, p, time) {
       break;
     }
     case 'sign2026': {
+      ctx.fillStyle = 'rgba(18,14,32,0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#211926'; ctx.fillRect(-5, -24, 10, 28);
-      ctx.fillStyle = '#734a31'; ctx.fillRect(-3, -22, 6, 24);
-      ctx.fillStyle = '#211926'; ctx.fillRect(-28, -46, 56, 26);
-      ctx.fillStyle = '#8b5c3d'; ctx.fillRect(-25, -43, 50, 20);
-      ctx.fillStyle = '#f5ecd8';
+      ctx.fillStyle = '#6e452d'; ctx.fillRect(-3, -22, 6, 24);
+      ctx.fillStyle = '#8f6041'; ctx.fillRect(-2, -22, 2, 23);
+      // Multi-plank wooden signboard with crisp outline & snow/wood bevel
+      ctx.fillStyle = '#211926'; ctx.fillRect(-30, -48, 60, 28);
+      ctx.fillStyle = '#734a31'; ctx.fillRect(-27, -45, 54, 22);
+      ctx.fillStyle = '#8b5c3d'; ctx.fillRect(-27, -45, 54, 10);
+      ctx.fillStyle = '#5c3823'; ctx.fillRect(-27, -34, 54, 2);
+      // Nail heads in corners
+      ctx.fillStyle = '#2e2433';
+      ctx.fillRect(-25, -43, 2, 2); ctx.fillRect(23, -43, 2, 2);
+      ctx.fillRect(-25, -27, 2, 2); ctx.fillRect(23, -27, 2, 2);
+      ctx.fillStyle = '#f7eed9';
       ctx.font = '400 12px "Press Start 2P", "Tiny5", monospace';
       ctx.textAlign = 'center';
       ctx.fillText('2026', 0, -29);
       break;
     }
     case 'snowman': {
-      ctx.fillStyle = 'rgba(20,16,32,0.25)';
+      ctx.fillStyle = 'rgba(20,16,32,0.26)';
       ctx.beginPath(); ctx.ellipse(0, 4, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // Stick arms
+      ctx.fillStyle = '#4f3322';
+      ctx.fillRect(-22, -16, 10, 2);
+      ctx.fillRect(-24, -19, 3, 4);
+      ctx.fillRect(12, -16, 10, 2);
+      ctx.fillRect(21, -20, 3, 5);
+      // Bottom snowball with shaded underside
       ctx.fillStyle = '#282236'; ctx.beginPath(); ctx.arc(0, -8, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#eef3fa'; ctx.beginPath(); ctx.arc(0, -8, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cfd9ea'; ctx.beginPath(); ctx.arc(0, -8, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#eef4fc'; ctx.beginPath(); ctx.arc(-1, -10, 10, 0, Math.PI * 2); ctx.fill();
+      // Coal buttons
+      ctx.fillStyle = '#221b2b';
+      ctx.fillRect(-1, -13, 3, 3);
+      ctx.fillRect(-1, -7, 3, 3);
+      ctx.fillRect(-1, -1, 3, 3);
+      // Head snowball
       ctx.fillStyle = '#282236'; ctx.beginPath(); ctx.arc(0, -28, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#f6f9ff'; ctx.beginPath(); ctx.arc(0, -28, 9, 0, Math.PI * 2); ctx.fill();
-      // Scarf & hat
+      ctx.fillStyle = '#dce5f5'; ctx.beginPath(); ctx.arc(0, -28, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-2, -30, 6, 0, Math.PI * 2); ctx.fill();
+      // Scarf with hanging tail
+      ctx.fillStyle = '#282236'; ctx.fillRect(-10, -21, 20, 7);
       ctx.fillStyle = '#d95342'; ctx.fillRect(-9, -20, 18, 5);
-      ctx.fillStyle = '#4a9e8b'; ctx.fillRect(-9, -40, 18, 7);
-      ctx.fillStyle = '#fff'; ctx.fillRect(-3, -44, 6, 4);
-      // Eyes & carrot nose
-      ctx.fillStyle = '#221b2b'; ctx.fillRect(-4, -30, 2, 2); ctx.fillRect(2, -30, 2, 2);
-      ctx.fillStyle = '#f28b3b'; ctx.fillRect(0, -27, 7, 3);
+      ctx.fillStyle = '#f2806e'; ctx.fillRect(-9, -20, 18, 2);
+      ctx.fillStyle = '#b53a2b'; ctx.fillRect(4, -16, 5, 7);
+      // Beanie hat with cuff & pom-pom
+      ctx.fillStyle = '#282236'; ctx.fillRect(-10, -42, 20, 10);
+      ctx.fillStyle = '#397d70'; ctx.fillRect(-9, -40, 18, 6);
+      ctx.fillStyle = '#5ab5a3'; ctx.fillRect(-9, -36, 18, 3);
+      ctx.fillStyle = '#282236'; ctx.fillRect(-4, -46, 8, 5);
+      ctx.fillStyle = '#eef4fc'; ctx.fillRect(-3, -45, 6, 3);
+      // Eyes, rosy cheeks & carrot nose
+      ctx.fillStyle = '#221b2b'; ctx.fillRect(-4, -31, 2, 2); ctx.fillRect(2, -31, 2, 2);
+      ctx.fillStyle = '#f7a8b8'; ctx.fillRect(-6, -27, 2, 2); ctx.fillRect(4, -27, 2, 2);
+      ctx.fillStyle = '#f28b3b'; ctx.fillRect(0, -28, 8, 3);
+      ctx.fillStyle = '#ffbe70'; ctx.fillRect(1, -28, 4, 1);
       break;
     }
     case 'cabin': {
-      // Cozy wooden cabin with chimney, rising animated smoke puffs, and warm glowing windows
-      ctx.fillStyle = 'rgba(18,14,32,0.32)'; ctx.fillRect(-44, 2, 88, 12);
-      // Chimney
-      ctx.fillStyle = '#221a28'; ctx.fillRect(18, -68, 14, 24);
-      ctx.fillStyle = '#784e4c'; ctx.fillRect(20, -66, 10, 20);
+      // Cozy wooden cabin with stone foundation, shingled roof, icicles, chimney smoke, lantern & glowing windows
+      ctx.fillStyle = 'rgba(18,14,32,0.34)'; ctx.fillRect(-46, 3, 92, 12);
+      // Chimney with brick pattern & snow cap
+      ctx.fillStyle = '#221a28'; ctx.fillRect(17, -70, 16, 26);
+      ctx.fillStyle = '#784a48'; ctx.fillRect(19, -68, 12, 22);
+      ctx.fillStyle = '#996460'; ctx.fillRect(19, -64, 6, 3); ctx.fillRect(25, -58, 6, 3); ctx.fillRect(19, -52, 6, 3);
+      if (p.snow) {
+        ctx.fillStyle = '#eef4ff'; ctx.fillRect(17, -71, 16, 4);
+      }
       // Rising animated smoke puffs
-      for (let s = 0; s < 3; s++) {
-        const sp = ((time * 0.45 + s * 0.33 + p.x * 0.01) % 1);
-        const sx = 24 + Math.sin(sp * 5 + p.x) * 6 + sp * 8;
-        const sy = -70 - sp * 32;
-        const sr = 4 + sp * 6;
-        ctx.fillStyle = `rgba(235, 232, 245, ${(1 - sp) * 0.42})`;
+      for (let s = 0; s < 4; s++) {
+        const sp = ((time * 0.42 + s * 0.25 + p.x * 0.01) % 1);
+        const sx = 24 + Math.sin(sp * 5 + p.x) * 7 + sp * 10;
+        const sy = -72 - sp * 38;
+        const sr = 4 + sp * 7;
+        ctx.fillStyle = `rgba(238, 236, 248, ${(1 - sp) * 0.45})`;
         ctx.fillRect(Math.round(sx - sr / 2), Math.round(sy - sr / 2), Math.round(sr), Math.round(sr * 0.8));
       }
+      // Main wall + stone foundation
       ctx.fillStyle = '#221a28'; ctx.fillRect(-42, -38, 84, 46);
       ctx.fillStyle = p.snow ? '#78687a' : '#8a644a'; ctx.fillRect(-38, -34, 76, 38);
-      // Horizontal wood siding accents
-      ctx.fillStyle = 'rgba(20,12,24,0.16)';
-      ctx.fillRect(-38, -24, 76, 2);
-      ctx.fillRect(-38, -12, 76, 2);
-      // Roof
-      ctx.fillStyle = '#221a28';
-      ctx.beginPath(); ctx.moveTo(-48, -34); ctx.lineTo(0, -68); ctx.lineTo(48, -34); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = p.snow ? '#cbd6eb' : '#9c4c3c';
-      ctx.beginPath(); ctx.moveTo(-44, -36); ctx.lineTo(0, -63); ctx.lineTo(44, -36); ctx.closePath(); ctx.fill();
-      if (p.snow) {
-        ctx.fillStyle = '#eef4ff';
-        ctx.beginPath(); ctx.moveTo(-36, -42); ctx.lineTo(0, -63); ctx.lineTo(24, -48); ctx.closePath(); ctx.fill();
+      // Stone foundation blocks
+      ctx.fillStyle = '#535869'; ctx.fillRect(-38, -1, 76, 6);
+      ctx.fillStyle = '#7b8299';
+      for (let fx = -36; fx < 36; fx += 12) {
+        ctx.fillRect(fx, 0, 9, 4);
       }
-      // Door
-      ctx.fillStyle = '#4e3226'; ctx.fillRect(-8, -16, 16, 20);
-      ctx.fillStyle = '#e5bd60'; ctx.fillRect(4, -7, 2, 2);
-      // Glowing windows with subtle warm flicker
+      // Horizontal wood siding planks with subtle bevels
+      for (let wy = -28; wy < -2; wy += 6) {
+        ctx.fillStyle = 'rgba(20,12,24,0.18)';
+        ctx.fillRect(-38, wy, 76, 1);
+        ctx.fillStyle = 'rgba(255,240,220,0.08)';
+        ctx.fillRect(-38, wy + 1, 76, 1);
+      }
+      // Roof with stepped shingle lines & snow icicles
+      ctx.fillStyle = '#221a28';
+      ctx.beginPath(); ctx.moveTo(-49, -33); ctx.lineTo(0, -70); ctx.lineTo(49, -33); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = p.snow ? '#cbd6eb' : '#9c4c3c';
+      ctx.beginPath(); ctx.moveTo(-45, -35); ctx.lineTo(0, -64); ctx.lineTo(45, -35); ctx.closePath(); ctx.fill();
+      if (!p.snow) {
+        ctx.fillStyle = '#783428';
+        ctx.fillRect(-34, -42, 68, 2);
+        ctx.fillRect(-24, -49, 48, 2);
+        ctx.fillRect(-14, -56, 28, 2);
+      } else {
+        ctx.fillStyle = '#eef4ff';
+        ctx.beginPath(); ctx.moveTo(-38, -40); ctx.lineTo(0, -64); ctx.lineTo(28, -45); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-26, -46, 14, 3);
+        ctx.fillRect(-8, -56, 12, 3);
+        // Hanging icy roof icicles
+        ctx.fillStyle = '#b9dcff';
+        for (let ix = -36; ix <= 36; ix += 14) {
+          const ih = 3 + (Math.abs(ix) % 4);
+          ctx.fillRect(ix, -33, 2, ih);
+        }
+      }
+      // Detailed framed wooden door + step + brass knob + mini wreath
+      ctx.fillStyle = '#2e1e18'; ctx.fillRect(-10, -18, 20, 22);
+      ctx.fillStyle = '#5c3a28'; ctx.fillRect(-8, -16, 16, 19);
+      ctx.fillStyle = '#784e38'; ctx.fillRect(-6, -14, 5, 15); ctx.fillRect(1, -14, 5, 15);
+      ctx.fillStyle = '#f2c85b'; ctx.fillRect(4, -7, 2, 2);
+      // Stone doorstep
+      ctx.fillStyle = '#7f8699'; ctx.fillRect(-11, 2, 22, 4);
+      // Mini green holiday wreath on door
+      ctx.fillStyle = '#2f7a46'; ctx.fillRect(-3, -13, 6, 6);
+      ctx.fillStyle = '#e04f5f'; ctx.fillRect(-1, -13, 2, 2);
+      // Hanging warm porch lantern beside door
+      ctx.fillStyle = '#221a28'; ctx.fillRect(10, -19, 5, 6);
+      ctx.fillStyle = '#ffe88a'; ctx.fillRect(11, -18, 3, 4);
+      // Glowing framed windows with shutters, sill & warm flicker
       const wGlow = 0.88 + Math.sin(time * 3.1 + p.x) * 0.12;
-      ctx.fillStyle = `rgba(255, 226, 130, ${wGlow})`;
-      ctx.fillRect(-28, -22, 12, 12); ctx.fillRect(16, -22, 12, 12);
-      ctx.fillStyle = '#221a28'; ctx.fillRect(-23, -22, 2, 12); ctx.fillRect(21, -22, 2, 12);
+      for (const wx of [-28, 16]) {
+        ctx.fillStyle = '#2e1e18'; ctx.fillRect(wx - 2, -24, 16, 16);
+        ctx.fillStyle = `rgba(255, 226, 130, ${wGlow})`;
+        ctx.fillRect(wx, -22, 12, 12);
+        ctx.fillStyle = 'rgba(255, 252, 225, 0.65)';
+        ctx.fillRect(wx + 1, -21, 4, 4);
+        ctx.fillStyle = '#221a28';
+        ctx.fillRect(wx + 5, -22, 2, 12);
+        ctx.fillRect(wx, -17, 12, 2);
+        // Wooden window sill
+        ctx.fillStyle = '#5c3a28'; ctx.fillRect(wx - 2, -10, 16, 3);
+        if (p.snow) {
+          ctx.fillStyle = '#eef5ff'; ctx.fillRect(wx - 2, -11, 16, 2);
+        }
+      }
       break;
     }
     case 'icepond': {

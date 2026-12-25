@@ -526,9 +526,21 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
     createdBlobUrls.length = 0;
   };
 
-  // Flat chronological list
+  // Flat chronological list (including special month poems!)
   const flatEntries = [];
   for (const m of config.months) {
+    if (m.isSpecial && m.poem && m.poem.trim()) {
+      flatEntries.push({
+        m,
+        mem: {
+          id: `poem-${m.index}`,
+          day: 0,
+          type: 'poem',
+          poem: m.poem.trim(),
+          caption: `${getMonthName(config, m.index)} — Özel Ay Şiiri ★`
+        }
+      });
+    }
     const sortedMems = [...m.memories].sort((a, b) => Number(a.day) - Number(b.day));
     for (const mem of sortedMems) {
       flatEntries.push({ m, mem });
@@ -652,7 +664,60 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
     }
 
     if (!isRealVideo && !el) {
-      if (isVideo) {
+      if (mem.type === 'poem') {
+        const pc = document.createElement('canvas');
+        pc.width = 720;
+        pc.height = 720;
+        const px = pc.getContext('2d');
+        const g = px.createLinearGradient(0, 0, 0, 720);
+        g.addColorStop(0, '#fffdf4');
+        g.addColorStop(1, '#ffefc2');
+        px.fillStyle = g;
+        px.fillRect(0, 0, 720, 720);
+        // Emerald & gold ornate border
+        px.strokeStyle = '#196b3f';
+        px.lineWidth = 18;
+        px.strokeRect(18, 18, 684, 684);
+        px.strokeStyle = '#d4a33b';
+        px.lineWidth = 6;
+        px.strokeRect(36, 36, 648, 648);
+        // Header ribbon
+        px.fillStyle = '#196b3f';
+        px.fillRect(110, 62, 500, 56);
+        px.fillStyle = '#fff5cc';
+        px.font = 'bold 26px Georgia, serif';
+        px.textAlign = 'center';
+        px.fillText(`★ ${monthLabel.toLocaleUpperCase('tr-TR')} ★`, 360, 100);
+        // Poem lines with crisp wrapping
+        px.fillStyle = '#3b2c2e';
+        px.font = 'italic 28px Georgia, serif';
+        const paragraphs = String(mem.poem || '').split(/\r?\n/);
+        const lines = [];
+        for (const p of paragraphs) {
+          if (!p.trim()) { lines.push(''); continue; }
+          const words = p.split(/\s+/);
+          let cur = '';
+          for (const w of words) {
+            const test = cur ? `${cur} ${w}` : w;
+            if (px.measureText(test).width > 560 && cur) {
+              lines.push(cur);
+              cur = w;
+            } else {
+              cur = test;
+            }
+          }
+          if (cur) lines.push(cur);
+        }
+        const lineH = lines.length > 12 ? 32 : 40;
+        const startY = Math.max(165, 390 - (lines.length * lineH) / 2);
+        lines.slice(0, 15).forEach((ln, idx) => {
+          px.fillText(ln, 360, startY + idx * lineH);
+        });
+        el = pc;
+        thumb = makeSquareThumbCanvas(pc, 160);
+        natW = 720;
+        natH = 720;
+      } else if (isVideo) {
         const vph = makeVideoPlaceholderCanvas(mem.caption || '');
         el = vph;
         thumb = makeSquareThumbCanvas(vph, 160);
@@ -686,7 +751,7 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
       natH,
       vidDuration,
       month: monthLabel,
-      date: `${Number(mem.day)} ${monthLabel}`,
+      date: mem.type === 'poem' ? `★ ${monthLabel} Şiiri` : `${Number(mem.day)} ${monthLabel}`,
       caption: mem.caption || ''
     };
   };
@@ -768,7 +833,9 @@ export async function exportRecapVideo(config, onProgress, opts = {}) {
   for (const sl of slides) {
     const extraRead = sl.caption.length > 65 ? 0.4 : (sl.caption.length > 35 ? 0.2 : 0);
     let dur = basePhotoDur + extraRead;
-    if (sl.isRealVideo) {
+    if (sl.date && sl.date.includes('Şiiri')) {
+      dur = Math.max(3.6, Math.min(6.0, 2.5 + sl.caption.length * 0.02));
+    } else if (sl.isRealVideo) {
       dur = Math.max(1.2, sl.vidDuration || 3.0);
     }
     sl.startAt = cursor;

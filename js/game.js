@@ -234,6 +234,43 @@ export class YilimizGame {
       const mems = Array.isArray(m.memories) ? m.memories : [];
       let loadedThumb = null;
 
+      // 0) Special month with poem (either month-level poem OR a poem memory): show poem card on map & tour!
+      const poemMem = mems.find(mem => mem.type === 'poem' && mem.poem && mem.poem.trim());
+      const monthPoemText = (m.isSpecial && m.poem && m.poem.trim()) ? m.poem.trim() : (poemMem ? poemMem.poem.trim() : '');
+      if (monthPoemText) {
+        const pc = document.createElement('canvas');
+        pc.width = 180;
+        pc.height = 180;
+        const cx = pc.getContext('2d');
+        const g = cx.createLinearGradient(0, 0, 0, 180);
+        g.addColorStop(0, '#fffdf4');
+        g.addColorStop(1, '#fff0c2');
+        cx.fillStyle = g;
+        cx.fillRect(0, 0, 180, 180);
+        cx.strokeStyle = '#196b3f';
+        cx.lineWidth = 8;
+        cx.strokeRect(4, 4, 172, 172);
+        cx.strokeStyle = '#d4a33b';
+        cx.lineWidth = 3;
+        cx.strokeRect(10, 10, 160, 160);
+        cx.fillStyle = '#196b3f';
+        cx.fillRect(16, 16, 148, 22);
+        cx.fillStyle = '#fff5cc';
+        cx.font = 'bold 11px "Press Start 2P", monospace';
+        cx.textAlign = 'center';
+        const title = getMonthName(this.config, m.index).slice(0, 10);
+        cx.fillText(`★ ${title} ★`, 90, 31);
+        cx.fillStyle = '#3b2c2e';
+        cx.font = 'italic 12px Georgia, serif';
+        const rawLines = monthPoemText.split(/\r?\n/).filter(Boolean);
+        rawLines.slice(0, 6).forEach((ln, idx) => {
+          const clipped = ln.length > 22 ? `${ln.slice(0, 21)}…` : ln;
+          cx.fillText(clipped, 90, 62 + idx * 18);
+        });
+        nextMap.set(m.index, pc);
+        continue;
+      }
+
       // 1) Prefer tiny pre-generated 220x220 thumbnail (fast on mobile & live sites!), then real photo
       const photos = mems.filter(mem => mem.mediaId && mem.type !== 'video');
       for (const photo of photos) {
@@ -1275,11 +1312,35 @@ export class YilimizGame {
     this.calCurrentDay = 1;
     this.calWalking = false;
     const m = this.config.months[monthIdx];
+    const calCard = document.getElementById('cal-card');
+    if (calCard) calCard.classList.toggle('special-month', !!m.isSpecial);
+
     document.getElementById('cal-month').textContent = getMonthName(this.config, monthIdx);
     document.getElementById('cal-year').textContent = String(this.config.meta.year);
     document.getElementById('cal-subtitle').textContent = m.subtitle || '';
     document.getElementById('modal-calendar').classList.remove('hidden');
-    this.renderCalendarGrid(monthIdx);
+
+    const onlyPoem = !!(m.isSpecial && m.poem && m.poem.trim() && (!m.memories || m.memories.length === 0));
+    const weekdaysEl = document.getElementById('cal-weekdays');
+    const gridScrollEl = document.getElementById('cal-grid-scroll');
+    const poemViewEl = document.getElementById('cal-poem-view');
+    const poemTextEl = document.getElementById('cal-poem-text');
+
+    if (onlyPoem) {
+      if (weekdaysEl) weekdaysEl.classList.add('hidden');
+      if (gridScrollEl) gridScrollEl.classList.add('hidden');
+      if (poemViewEl) poemViewEl.classList.remove('hidden');
+      if (poemTextEl) poemTextEl.textContent = m.poem;
+      const progEl = document.getElementById('cal-progress');
+      if (progEl) progEl.textContent = 'özel ay şiiri ✨';
+      const stampEl = document.getElementById('cal-stamp');
+      if (stampEl) stampEl.classList.remove('hidden');
+    } else {
+      if (weekdaysEl) weekdaysEl.classList.remove('hidden');
+      if (gridScrollEl) gridScrollEl.classList.remove('hidden');
+      if (poemViewEl) poemViewEl.classList.add('hidden');
+      this.renderCalendarGrid(monthIdx);
+    }
   }
 
   closeCalendar() {
@@ -1349,55 +1410,83 @@ export class YilimizGame {
     if (this.calWalking) return;
     const first = Array.isArray(memOrList) ? memOrList[0] : memOrList;
     if (!first) return;
+    const fromDay = Number(this.calCurrentDay) || 1;
     const targetDay = Number(first.day);
-    const startPos = this.getCalendarCellCenter(this.calCurrentDay);
+    const startPos = this.getCalendarCellCenter(fromDay);
     const endPos = this.getCalendarCellCenter(targetDay);
 
-    if (!startPos || !endPos || Math.hypot(endPos.x - startPos.x, endPos.y - startPos.y) < 12) {
+    if (!startPos || !endPos || fromDay === targetDay) {
       this.calCurrentDay = targetDay;
       this.openPolaroid(monthIdx, memOrList);
       return;
     }
 
+    // Build sequential day-by-day waypoints (e.g. 1→2→3→4→5→...→17, wrapping week by week!)
+    const step = targetDay > fromDay ? 1 : -1;
+    const waypoints = [];
+    for (let d = fromDay; d !== targetDay + step; d += step) {
+      const pos = this.getCalendarCellCenter(d);
+      if (pos) waypoints.push({ day: d, x: pos.x, y: pos.y });
+    }
+    if (waypoints.length < 2) {
+      this.calCurrentDay = targetDay;
+      this.openPolaroid(monthIdx, memOrList);
+      return;
+    }
+
+    // Compute segment timings: brisk per-day slide, slightly softer hop when wrapping to a new week row
+    const segments = [];
+    let totalDur = 0;
+    for (let i = 0; i < waypoints.length - 1; i++) {
+      const a = waypoints[i];
+      const b = waypoints[i + 1];
+      const dy = Math.abs(b.y - a.y);
+      const isRowWrap = dy > 18;
+      const segDur = isRowWrap ? 105 : 68;
+      segments.push({ a, b, isRowWrap, start: totalDur, dur: segDur, end: totalDur + segDur });
+      totalDur += segDur;
+    }
+
     this.calWalking = true;
     targetCell.classList.add('target-walk');
     const scrollEl = document.getElementById('cal-grid-scroll');
-    const dx = endPos.x - startPos.x;
-    const dy = endPos.y - startPos.y;
-    const dist = Math.hypot(dx, dy);
-    this.calWalkFacing = dx >= -2 ? 1 : -1;
-
-    // Duration scales naturally with distance (between 380ms and 880ms)
-    const dur = Math.max(380, Math.min(880, dist * 1.45));
     const startTs = performance.now();
     let lastStepAt = 0;
     let lastTrailAt = 0;
 
     const tick = (ts) => {
-      const p = Math.min(1, (ts - startTs) / dur);
-      // Smooth ease-in-out
-      const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-      const curX = startPos.x + dx * ease;
-      const curY = startPos.y + dy * ease;
+      const elapsed = Math.min(totalDur, ts - startTs);
+      let seg = segments[segments.length - 1];
+      for (let i = 0; i < segments.length; i++) {
+        if (elapsed <= segments[i].end) {
+          seg = segments[i];
+          break;
+        }
+      }
+      const sp = seg.dur > 0 ? Math.min(1, (elapsed - seg.start) / seg.dur) : 1;
+      const dx = seg.b.x - seg.a.x;
+      const curX = seg.a.x + dx * sp;
+      const curY = seg.a.y + (seg.b.y - seg.a.y) * sp;
+      this.calWalkFacing = seg.isRowWrap ? step : (dx >= -2 ? 1 : -1);
 
-      // Subtle playful arc hop while moving between calendar days
-      const hop = Math.sin(p * Math.PI) * -6;
+      // Playful quick hop (higher arc when wrapping to next week row)
+      const hop = Math.sin(sp * Math.PI) * (seg.isRowWrap ? -9 : -4);
       if (this.calWalkerEl && this.calWalkerCanvas) {
         this.calWalkerEl.style.left = `${curX}px`;
         this.calWalkerEl.style.top = `${curY + hop}px`;
         renderCoupleBadge(this.calWalkerCanvas, this.config.characters[1], this.config.characters[0], 1.45, {
           facing: this.calWalkFacing,
           isWalking: true,
-          walkPhase: (ts - startTs) * 0.022,
+          walkPhase: elapsed * 0.032,
           frame: this.frame
         });
       }
 
-      if (ts - lastStepAt > 115) {
+      if (ts - lastStepAt > 95) {
         lastStepAt = ts;
         audio.playStep('paper');
       }
-      if (scrollEl && ts - lastTrailAt > 78 && p < 0.92) {
+      if (scrollEl && ts - lastTrailAt > 48 && elapsed < totalDur * 0.96) {
         lastTrailAt = ts;
         const dot = document.createElement('div');
         dot.className = 'cal-trail-dot';
@@ -1407,7 +1496,7 @@ export class YilimizGame {
         setTimeout(() => dot.remove(), 920);
       }
 
-      if (p < 1) {
+      if (elapsed < totalDur) {
         this.calWalkRaf = requestAnimationFrame(tick);
       } else {
         this.calWalkRaf = null;
@@ -1457,6 +1546,38 @@ export class YilimizGame {
 
     let seenCount = 0;
     const makeThumbEl = (mem) => {
+      if (mem.type === 'poem') {
+        const pc = document.createElement('canvas');
+        pc.className = 'cal-cell-thumb';
+        pc.width = 120;
+        pc.height = 100;
+        const cx = pc.getContext('2d');
+        const g = cx.createLinearGradient(0, 0, 0, 100);
+        g.addColorStop(0, '#fffdf5');
+        g.addColorStop(1, '#ffefc2');
+        cx.fillStyle = g;
+        cx.fillRect(0, 0, 120, 100);
+        cx.strokeStyle = '#5c102e';
+        cx.lineWidth = 6;
+        cx.strokeRect(3, 3, 114, 94);
+        cx.strokeStyle = '#d4a33b';
+        cx.lineWidth = 2;
+        cx.strokeRect(7, 7, 106, 86);
+        cx.fillStyle = '#3b2c2e';
+        cx.font = 'italic 9px Georgia, serif';
+        cx.textAlign = 'center';
+        const rawLines = String(mem.poem || '').split(/\r?\n/).filter(Boolean);
+        if (rawLines.length > 0) {
+          rawLines.slice(0, 4).forEach((ln, idx) => {
+            const clipped = ln.length > 16 ? `${ln.slice(0, 15)}…` : ln;
+            cx.fillText(clipped, 60, 28 + idx * 14);
+          });
+        } else {
+          cx.font = 'bold 12px Georgia, serif';
+          cx.fillText('📜 Şiir', 60, 54);
+        }
+        return pc;
+      }
       if (mem.type === 'video' && !mem.mediaId) {
         const vb = document.createElement('div');
         vb.className = 'cal-cell-thumb';
@@ -1498,6 +1619,12 @@ export class YilimizGame {
         seenCount += seenInDay;
         const allSeen = seenInDay === dayMems.length;
         cell.classList.add('has-mem');
+        if (dayMems.some(x => x.isSpecialDay)) {
+          cell.classList.add('is-gift');
+        }
+        if (dayMems.some(x => x.type === 'poem')) {
+          cell.classList.add('has-poem');
+        }
 
         if (allSeen) {
           cell.classList.add('seen');
@@ -1597,6 +1724,8 @@ export class YilimizGame {
     const vidEl = document.getElementById('pol-video');
     const phEl = document.getElementById('pol-placeholder');
     const combEl = document.getElementById('pol-combined');
+    const poemViewEl = document.getElementById('pol-poem-view');
+    const poemTextEl = document.getElementById('pol-poem-text');
     const vphEl = document.getElementById('pol-video-ph');
     const vctrl = document.getElementById('pol-video-controls');
     const seqNav = document.getElementById('pol-seq-nav');
@@ -1606,6 +1735,7 @@ export class YilimizGame {
     vidEl.classList.add('hidden');
     phEl.classList.add('hidden');
     combEl.classList.add('hidden');
+    if (poemViewEl) poemViewEl.classList.add('hidden');
     vphEl.classList.add('hidden');
     vctrl.classList.add('hidden');
     seqNav.classList.add('hidden');
@@ -1623,10 +1753,22 @@ export class YilimizGame {
       seqCounter.textContent = `${index + 1} / ${items.length}`;
     }
 
-    // Keep the note/caption fixed across all photos/videos of the same day
-    document.getElementById('pol-caption').textContent = dayCaption;
+    // Keep the note/caption fixed across photos/videos of the same day, but hide it for poems
+    const captionEl = document.getElementById('pol-caption');
+    if (mem.type === 'poem') {
+      captionEl.textContent = '';
+      captionEl.classList.add('hidden');
+    } else {
+      captionEl.classList.remove('hidden');
+      captionEl.textContent = dayCaption;
+    }
 
-    if (mem.type === 'video') {
+    if (mem.type === 'poem') {
+      if (poemViewEl && poemTextEl) {
+        poemTextEl.textContent = mem.poem || mem.caption || '';
+        poemViewEl.classList.remove('hidden');
+      }
+    } else if (mem.type === 'video') {
       vctrl.classList.remove('hidden');
       if (mem.mediaId) {
         const url = await getMediaUrl(mem.mediaId);
@@ -1963,9 +2105,15 @@ export class YilimizGame {
     const centerTxt = document.getElementById('heart-center-text');
     centerTxt.classList.remove('show');
 
-    // Collect ALL photos/memories (no artificial 20 or 32 cap!)
+    // Collect ALL photos/memories AND special month poems (no artificial 20 or 32 cap!)
     const allMems = [];
     for (const m of this.config.months) {
+      if (m.isSpecial && m.poem && m.poem.trim()) {
+        allMems.push({
+          mem: { id: `poem-${m.index}`, type: 'poem', poem: m.poem.trim(), caption: getMonthName(this.config, m.index) },
+          month: m
+        });
+      }
       for (const mem of m.memories) {
         if (mem.type === 'video' && !mem.mediaId) continue;
         allMems.push({ mem, month: m });
@@ -2045,8 +2193,42 @@ export class YilimizGame {
       return ph;
     };
 
+    const makePoemThumbCanvas = (entry) => {
+      const c = document.createElement('canvas');
+      c.width = 180;
+      c.height = 180;
+      const cx = c.getContext('2d');
+      const g = cx.createLinearGradient(0, 0, 0, 180);
+      g.addColorStop(0, '#fffdf4');
+      g.addColorStop(1, '#fff1c9');
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, 180, 180);
+      cx.strokeStyle = '#d4a33b';
+      cx.lineWidth = 6;
+      cx.strokeRect(5, 5, 170, 170);
+      cx.fillStyle = '#196b3f';
+      cx.fillRect(14, 14, 152, 24);
+      cx.fillStyle = '#fff5cc';
+      cx.font = 'bold 12px "Press Start 2P", monospace';
+      cx.textAlign = 'center';
+      cx.fillText(`★ ${String(entry.mem.caption || 'ŞİİR').slice(0, 10)} ★`, 90, 31);
+      cx.fillStyle = '#3b2c2e';
+      cx.font = 'italic 12px Georgia, serif';
+      const rawLines = String(entry.mem.poem || '').split(/\r?\n/).filter(Boolean);
+      const maxLines = 6;
+      rawLines.slice(0, maxLines).forEach((ln, idx) => {
+        const clipped = ln.length > 22 ? `${ln.slice(0, 21)}…` : ln;
+        cx.fillText(clipped, 90, 62 + idx * 18);
+      });
+      return c;
+    };
+
     const loadThumbForEntry = async (entry) => {
       const mem = entry.mem;
+      if (mem.type === 'poem') {
+        thumbCache.set(mem.id, { kind: 'canvas', canvas: makePoemThumbCanvas(entry) });
+        return;
+      }
       if (mem.mediaId) {
         const preThumb = await getMediaThumbUrl(mem.mediaId);
         if (preThumb) {

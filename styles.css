@@ -1093,6 +1093,243 @@ html, body {
   display: none;
 }
 
+/* Special month: Festive Green & Red Gift Box styling */
+.cal-card.special-month {
+  border-color: #2d7a4f;
+  box-shadow: 0 0 38px rgba(46, 168, 98, 0.45), 0 0 18px rgba(255, 215, 90, 0.4), 0 18px 40px rgba(0, 0, 0, 0.48);
+}
+
+.cal-card.special-month .cal-cell.has-mem,
+.cal-cell.has-mem.is-gift {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 3px,
+      transparent 3px,
+      transparent 7px
+    ),
+    linear-gradient(145deg, #279458 0%, #196b3f 62%, #114d2d 100%);
+  border: 2px solid #0e3b22;
+  box-shadow:
+    inset 0 2px 0 rgba(130, 235, 170, 0.45),
+    inset 0 -3px 0 rgba(10, 42, 24, 0.45),
+    0 3px 8px rgba(10, 42, 24, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.cal-card.special-month .cal-cell.has-mem::before,
+.cal-cell.has-mem.is-gift::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    /* Vertical satin red ribbon with gold edge */
+    linear-gradient(
+      to right,
+      transparent 40%,
+      #f2c94c 40%,
+      #f2c94c 42%,
+      #d62839 42%,
+      #ef476f 48%,
+      #b5172a 58%,
+      #f2c94c 58%,
+      #f2c94c 60%,
+      transparent 60%
+    ),
+    /* Horizontal satin red ribbon with gold edge */
+    linear-gradient(
+      to bottom,
+      transparent 40%,
+      #f2c94c 40%,
+      #f2c94c 42%,
+      #d62839 42%,
+      #ef476f 48%,
+      #b5172a 58%,
+      #f2c94c 58%,
+      #f2c94c 60%,
+      transparent 60%
+    );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cal-card.special-month .cal-cell.has-mem::after,
+.cal-cell.has-mem.is-gift::after {
+  content: "🎀";
+  top: 2px;
+  right: 3px;
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 13px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  z-index: 3;
+}
+
+.cal-card.special-month .cal-cell.has-mem .cal-cell-day,
+.cal-cell.has-mem.is-gift .cal-cell-day {
+  color: #fffdf5;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.cal-card.special-month .cal-cell.has-mem.seen:not(.has-poem)::before,
+.cal-card.special-month .cal-cell.has-mem.seen:not(.has-poem)::after,
+.cal-cell.has-mem.is-gift.seen:not(.has-poem)::before,
+.cal-cell.has-mem.is-gift.seen:not(.has-poem)::after {
+  display: none;
+}
+
+.cal-card.special-month .cal-cell.has-mem:hover,
+.cal-cell.has-mem.is-gift:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow:
+    inset 0 2px 0 rgba(160, 250, 195, 0.6),
+    0 6px 18px rgba(214, 40, 57, 0.45),
+    0 0 12px rgba(39, 148, 88, 0.6);
+}
+
+/* Special month poem view */
+.cal-poem-view {
+  padding: 18px 14px;
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.cal-poem-paper {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff6dc 100%);
+  border: 2px solid #e6c674;
+  border-radius: 10px;
+  padding: 22px 20px;
+  box-shadow: inset 0 0 18px rgba(230, 198, 116, 0.25);
+  text-align: center;
+}
+
+.cal-poem-deco {
+  font-size: 22px;
+  margin-bottom: 10px;
+}
+
+.cal-poem-text {
+  white-space: pre-wrap;
+  font-size: 18px;
+  line-height: 1.7;
+  color: #3d2c2e;
+}
+
+/* Standout luxurious styling for Poem memory days — richest cell on the calendar! */
+@keyframes poem-glow-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 175, 0.65),
+      0 0 10px rgba(245, 194, 66, 0.65),
+      0 4px 10px rgba(48, 12, 34, 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 210, 0.9),
+      0 0 20px rgba(255, 216, 92, 0.95),
+      0 6px 16px rgba(180, 42, 86, 0.5);
+  }
+}
+
+@keyframes poem-shimmer {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  55%, 100% { transform: translateX(220%) skewX(-22deg); }
+}
+
+.cal-cell.has-mem.has-poem,
+.cal-card.special-month .cal-cell.has-mem.has-poem {
+  background: linear-gradient(145deg, #6e1538 0%, #9e214d 48%, #4d0e2a 100%);
+  border: 2px solid #ffd45c;
+  animation: poem-glow-pulse 2.2s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.cal-cell.has-mem.has-poem::before,
+.cal-card.special-month .cal-cell.has-mem.has-poem::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 244, 195, 0) 0%,
+    rgba(255, 244, 195, 0.42) 50%,
+    rgba(255, 244, 195, 0) 100%
+  );
+  animation: poem-shimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cal-cell.has-mem.has-poem::after,
+.cal-card.special-month .cal-cell.has-mem.has-poem::after {
+  content: "📜";
+  top: 2px;
+  right: 3px;
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 14px;
+  line-height: 1;
+  filter: drop-shadow(0 0 5px rgba(255, 224, 110, 0.9));
+  animation: none;
+  z-index: 4;
+}
+
+.cal-cell.has-mem.has-poem .cal-cell-day,
+.cal-card.special-month .cal-cell.has-mem.has-poem .cal-cell-day {
+  color: #fff3bd;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(32, 6, 18, 0.9), 0 0 6px rgba(255, 210, 80, 0.65);
+}
+
+.cal-cell.has-mem.has-poem:hover,
+.cal-card.special-month .cal-cell.has-mem.has-poem:hover {
+  transform: translateY(-3px) scale(1.07);
+  border-color: #fff3b0;
+  z-index: 6;
+}
+
+/* Ornate Poem view inside Polaroid viewer */
+.pol-poem-view {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 245, 200, 0.9) 0%, rgba(255, 248, 224, 0) 60%),
+    linear-gradient(180deg, #fffdf6 0%, #ffefc2 100%);
+  border: 6px solid #5c102e;
+  outline: 2px solid #f2c44d;
+  outline-offset: -12px;
+  box-shadow: inset 0 0 28px rgba(180, 128, 36, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.pol-poem-deco {
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+.pol-poem-text {
+  white-space: pre-wrap;
+  font-size: 18px;
+  line-height: 1.65;
+  color: #3b2c2e;
+}
+
 .cal-cell-thumb-wrap {
   position: absolute;
   inset: 2px;
