@@ -1,4 +1,9 @@
 {
+  "export-music-my294zyd-jbeqc": {
+    "fileName": "export-music-my294zyd-jbeqc.mp3",
+    "type": "audio/mpeg",
+    "size": 4903139
+  },
   "media-my27n4sr-z1abk": {
     "fileName": "media-my27n4sr-z1abk.jpg",
     "type": "image/jpeg",
@@ -349,9 +354,28 @@
     "type": "audio/mpeg",
     "size": 6903267
   },
-  "export-music-my294zyd-jbeqc": {
-    "fileName": "export-music-my294zyd-jbeqc.mp3",
-    "type": "audio/mpeg",
-    "size": 4903139
+  "trivia-my3lpc7z-y55ot": {
+    "fileName": "trivia-my3lpc7z-y55ot.jpg",
+    "type": "image/jpeg",
+    "size": 566880,
+    "width": 1200,
+    "height": 1811,
+    "thumb": "project-data/thumbs/trivia-my3lpc7z-y55ot.jpg"
+  },
+  "trivia-my3m4ub0-hz2yt": {
+    "fileName": "trivia-my3m4ub0-hz2yt.jpg",
+    "type": "image/jpeg",
+    "size": 65344,
+    "width": 768,
+    "height": 400,
+    "thumb": "project-data/thumbs/trivia-my3m4ub0-hz2yt.jpg"
+  },
+  "trivia-my3mf6iz-m6el8": {
+    "fileName": "trivia-my3mf6iz-m6el8.jpg",
+    "type": "image/jpeg",
+    "size": 77241,
+    "width": 416,
+    "height": 738,
+    "thumb": "project-data/thumbs/trivia-my3mf6iz-m6el8.jpg"
   }
 }

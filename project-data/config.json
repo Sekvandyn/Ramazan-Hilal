@@ -13,9 +13,9 @@
     "tourTitle": "Bütün 2026 yılımız — tek haritada",
     "heartTitle": "İşte bizim",
     "heartSuffix": "yılımız",
-    "letterTitle": "Sana bir mektup",
-    "letterBody": "Bu bir örnek mektup.\n\nBuraya kendi sözleriniz gelecek: geride kalan yıl hakkında birkaç sıcak cümle, en çok neyi hatırladığınız ve önünüzde sizi neyin beklediği.\n\nHer şey için teşekkür ederim. İyi ki varsın ♥",
-    "letterSign": "— seni seven",
+    "letterTitle": "♥",
+    "letterBody": "Binlerce yıllık insanlık tarihinde eşi benzeri olmayan bir güzellikle beraber geçen bu yıldada bu güzelliğe sonsuz teşekkürlerlerimle biricik sevgilin\n Athena💜Hermes",
+    "letterSign": "— Hermes",
     "creditsMusic": "\"kahkahalarımız\"",
     "creditsFx": "sarılmalarımız",
     "creditsThanks": "her gün için",
@@ -34,7 +34,7 @@
       "skin": "#eacab3",
       "hair": "#2a2433",
       "hairStyle": "short",
-      "top": "#4d58ff",
+      "top": "#ffffff",
       "topShade": "#2a5a59",
       "pants": "#000000",
       "shoes": "#969696",
@@ -45,7 +45,7 @@
     },
     {
       "id": "p2",
-      "name": "Hilal",
+      "name": "Hilal Işık",
       "skin": "#f7d5be",
       "hair": "#000000",
       "hairStyle": "wavy",
@@ -217,7 +217,7 @@
     },
     {
       "index": 4,
-      "subtitle": "Kongre",
+      "subtitle": "Batman < Siirt",
       "season": "spring",
       "memories": [
         {
@@ -420,7 +420,7 @@
     },
     {
       "index": 9,
-      "subtitle": "Sonbahar",
+      "subtitle": "Sex Education",
       "season": "autumn",
       "memories": [
         {
@@ -461,7 +461,8 @@
           "type": "video",
           "caption": "Remember remember five november because today the greatest love in the world was born",
           "mediaId": "media-my28v37e-28obe",
-          "scene": "autumn"
+          "scene": "autumn",
+          "isSpecialDay": true
         }
       ],
       "dayModes": {},
@@ -502,6 +503,40 @@
   ],
   "trivia": [
     {
+      "id": "tr-1",
+      "afterMonth": 0,
+      "intro": "Birini Seç",
+      "photoCaption": "Sence Hangisi",
+      "question": "En Çok Neye İhtiyacın Var?",
+      "options": [
+        "Yakışıklı Bir Erkek Arkadaş",
+        "Vefalı Bir Dost",
+        "Yağlı Bir Tost"
+      ],
+      "correctIndex": 2,
+      "rightMsg": "Lan Oğlum Yarım Ekmek Nasıl 75 Milyon",
+      "wrongMsg": "Kapıda 35 milyon yazıyor",
+      "mediaId": "trivia-my3m4ub0-hz2yt",
+      "scene": "spring"
+    },
+    {
+      "id": "tr-my3mcgow-3x5x6",
+      "afterMonth": 6,
+      "intro": "Cevap?",
+      "photoCaption": "Orası da neresi paris mi?",
+      "question": "Genel Kültürünü Test Edelim (Fotoğraftaki yer (paris) Nereye Bağlıdır)",
+      "options": [
+        "Batman 🦇",
+        "Midyat 🗼",
+        "Mazıdağı 🚢"
+      ],
+      "correctIndex": 1,
+      "rightMsg": "Sen Midyatlı Kalacaksın",
+      "wrongMsg": "Kim İstemez ki",
+      "mediaId": "trivia-my3mf6iz-m6el8",
+      "scene": "spring"
+    },
+    {
       "id": "tr-2",
       "afterMonth": 8,
       "intro": "Dur! Biri sana bakıyor...",
@@ -510,30 +545,13 @@
       "options": [
         "Benim şakalarım",
         "Komik videolar",
-        "İkisi de değil"
-      ],
-      "correctIndex": 0,
-      "rightMsg": "Biliyordum! 😎",
-      "wrongMsg": "Emin misin? Bir daha düşün 😉",
-      "mediaId": null,
-      "scene": "autumn"
-    },
-    {
-      "id": "tr-1",
-      "afterMonth": 9,
-      "intro": "Dur! Yolda bir şey var...",
-      "photoCaption": "Bu günü hatırlıyor musun?",
-      "question": "O gün ne yaptık?",
-      "options": [
-        "Sinemaya gittik",
-        "Piknik yaptık",
-        "Evde film izledik"
+        "Sekonun Oyuna Eklediği Şakalar"
       ],
       "correctIndex": 1,
-      "rightMsg": "Doğru! Sen her şeyi hatırlıyorsun 😊",
+      "rightMsg": "Biliyordum! 😎",
       "wrongMsg": "Emin misin? Bir daha düşün 😉",
-      "mediaId": null,
-      "scene": "spring"
+      "mediaId": "trivia-my3lpc7z-y55ot",
+      "scene": "autumn"
     }
   ],
   "speechBubbles": [
@@ -559,7 +577,7 @@
       "trigger": "after",
       "monthIndex": 3,
       "speaker": "p1",
-      "text": "Başım döndü Güzellikten Dukturrr yok mu Dukturrrr"
+      "text": "Başım döndü Güzellikten Dukturrr yok mu Dukturrrr lülülülülülülülülü"
     },
     {
       "id": "sb-my29d781-8h61n",
@@ -648,5 +666,5 @@
       "fileName": "Cem Karaca - Sakın Reddetme "
     }
   ],
-  "_savedAt": 1798161118192
+  "_savedAt": 1798241959348
 }
